@@ -23,10 +23,8 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from sage.config import settings
 from sage.database import get_db_pool
 from sage.models.cmo import CMORecordCreate
-
 
 DATA_DIR = os.environ.get(
     "CHED_CMO_DATA_DIR",
@@ -236,9 +234,9 @@ async def load_dataset_into_db(
                         validated.source,
                     )
                     inserted += 1
-                except ValidationError as e:
+                except ValidationError:
                     failed += 1
-                except Exception as e:
+                except Exception:
                     failed += 1
 
     return {"inserted": inserted, "failed": failed}
@@ -272,7 +270,7 @@ def get_dataset_stats() -> dict[str, Any]:
     if not rows:
         return {"total": 0, "years": [], "categories": {}}
 
-    years = sorted(set(r.get("year", 0) for r in rows))
+    years = sorted({r.get("year", 0) for r in rows})
     categories: dict[str, int] = {}
     for r in rows:
         cat = r.get("category", "")
@@ -290,8 +288,8 @@ def get_dataset_stats() -> dict[str, Any]:
 
 if __name__ == "__main__":
     """CLI entry point for loading the dataset."""
-    import sys
     import asyncio
+    import sys
 
     program_code = sys.argv[1] if len(sys.argv) > 1 else None
 
