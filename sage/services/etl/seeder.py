@@ -1,10 +1,22 @@
-# sage/services/etl/seeder.py
+#!/usr/bin/env python3
+"""sage/services/etl/seeder.py - Sage ETL Seeder Module
+
+Seed cmo_records and related tables from the CHED CMO dataset or
+external sources (Gaffa API). Provides the core seeding logic for
+the SAGE application.
+
+Dependencies:
+- sage.database: get_db() context manager
+- sage.models.cmo: CMORecordCreate, CMORecord, FailedExtraction
+- sage.services.etl.load_cmo_dataset: seed_from_dataset, get_dataset_stats (local dataset)
+"""
+
+from typing import Any
 
 from pydantic import ValidationError
 
 from sage.database import get_db
 from sage.models.cmo import CMORecordCreate
-from sage.services.etl.gaffa import search_and_extract_cmo
 
 PROGRAM_NAME_MAP = {
     "BSCPE": "Bachelor of Science in Computer Engineering",
@@ -19,37 +31,41 @@ PROGRAM_NAME_MAP = {
     "BSN": "Bachelor of Science in Nursing",
 }
 
-PROGRAMS_UPSERT_SQL = """
-    INSERT INTO programs (program_code, program_name, degree_level)
-    VALUES ($1, $2, $3)
-    ON CONFLICT (program_code) DO NOTHING;
+
+UPSERT_SQL = """INSERT INTO cmo_records (
+    program_code, cmo_reference, academic_year, classification,
+    year_level, semester, course_code, course_title,
+    competency_tags, source
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+) ON CONFLICT (program_code, cmo_reference, course_code)
+DO UPDATE SET
+    course_title     = EXCLUDED.course_title,
+    competency_tags  = EXCLUDED.competency_tags,
+    academic_year    = EXCLUDED.academic_year,
+    classification   = EXCLUDED.classification,
+    year_level       = EXCLUDED.year_level,
+    semester         = EXCLUDED.semester;
 """
 
-UPSERT_SQL = """
-    INSERT INTO cmo_records (
-        program_code, cmo_reference, academic_year, classification,
-        year_level, semester, course_code, course_title,
-        competency_tags, source
-    ) VALUES (
-        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
-    )
-    ON CONFLICT (program_code, cmo_reference, course_code)
-    DO UPDATE SET
-        course_title     = EXCLUDED.course_title,
-        competency_tags  = EXCLUDED.competency_tags,
-        academic_year    = EXCLUDED.academic_year,
-        classification   = EXCLUDED.classification,
-        year_level       = EXCLUDED.year_level,
-        semester         = EXCLUDED.semester;
-"""
 
-FAILED_SQL = """
-    INSERT INTO failed_extractions (program_code, raw_data, error_message)
-    VALUES ($1, $2, $3);
-"""
+FAILED_SQL = """INSERT INTO failed_extractions (program_code, raw_data, error_message)
+VALUES ($1, $2, $3)"""
 
 
 async def upsert_records(records: list[dict], program_code: str) -> tuple[int, int]:
+    """Insert or update CMO records into the database.
+
+    Uses the upsert_sql to handle duplicates gracefully.
+    Validation errors and other exceptions are recorded in failed_extractions.
+
+    Args:
+        records: List of dicts with CMO record data.
+        program_code: The program code these records belong to.
+
+    Returns:
+        Tuple of (inserted_count, failed_count).
+    """
     inserted, failed = 0, 0
     async with get_db() as conn:
         for record in records:
@@ -61,7 +77,12 @@ async def upsert_records(records: list[dict], program_code: str) -> tuple[int, i
 
                 # Ensure program entry exists
                 prog_name = PROGRAM_NAME_MAP.get(prog, prog)
-                await conn.execute(PROGRAMS_UPSERT_SQL, prog, prog_name, "Undergraduate")
+                await conn.execute(
+                    """INSERT INTO programs (program_code, program_name, degree_level)
+                       VALUES ($1, $2, $3)
+                       ON CONFLICT (program_code) DO NOTHING""",
+                    prog, prog_name, "Undergraduate",
+                )
 
                 # Sanitize noisy semester/year data
                 if "semester" in record and record["semester"] is not None:
@@ -94,20 +115,48 @@ async def upsert_records(records: list[dict], program_code: str) -> tuple[int, i
 
 
 async def seed_program(program_code: str) -> dict:
-    program_name = PROGRAM_NAME_MAP.get(program_code)
-    if not program_name:
-        return {"status": "unknown_program", "program": program_code}
+    """DEPRECATED: the Gaffa API pipeline has been retired.
 
-    try:
-        raw_records = await search_and_extract_cmo(program_name, program_code)
+    Use seed_from_dataset() instead, which reads the locally-hosted
+    CHED CMO dataset and needs no external API key.
 
-        if not raw_records:
-            return {"status": "no_source_found", "program": program_code}
+    Args:
+        program_code: The program code that would have been seeded.
 
-        inserted, failed = await upsert_records(raw_records, program_code)
+    Returns:
+        Dict announcing the deprecation.
+    """
+    message = (
+        "seed_program() is deprecated: the Gaffa API pipeline was replaced by "
+        "the local CHED CMO dataset. Use seed_from_dataset() instead."
+    )
+    print(f"[seeder] {message}")
+    return {"status": "deprecated", "program": program_code, "message": message}
 
-        return {"status": "done", "program": program_code, "inserted": inserted, "failed": failed}
 
-    except Exception as e:
-        print(f"[seeder] Error seeding {program_code}: {e}")
-        return {"status": "error", "program": program_code, "message": str(e)}
+async def seed_from_dataset(program_code: str | None = None) -> dict:
+    """Seed programs from the local CHED CMO dataset.
+
+    This replaces the external Gaffa API pipeline with the locally-hosted
+    CHED CMO dataset at /home/kaoru/Desktop/Data/cmo/ched-cmo-search/.
+
+    Args:
+        program_code: Optional program code filter. If omitted, all programs
+                      from the dataset are loaded.
+
+    Returns:
+        Dict with status and inserted/failed counts.
+    """
+    from sage.services.etl.load_cmo_dataset import load_dataset_into_db
+    result = await load_dataset_into_db(program_code=program_code)
+    print(f"[dataset] Loaded CMO records: inserted={result['inserted']}, failed={result['failed']}")
+    return result
+
+
+def get_dataset_stats() -> dict[str, Any]:
+    """Return statistics about the local CHED CMO dataset.
+
+    Useful for API endpoints or admin UI to inform users about dataset coverage.
+    """
+    from sage.services.etl.load_cmo_dataset import get_dataset_stats as _stats
+    return _stats()
