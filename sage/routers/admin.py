@@ -5,7 +5,7 @@ from sage.config import settings
 from sage.database import get_db_pool
 from sage.services.etl.extractor import chunk_text_blocks, extract_all_chunks
 from sage.services.etl.local_parser import process_pdf_locally
-from sage.services.etl.seeder import seed_program, upsert_records
+from sage.services.etl.seeder import seed_from_dataset, upsert_records
 
 router = APIRouter(prefix="/admin", tags=["Admin API"])
 
@@ -21,7 +21,7 @@ class SeedRequest(BaseModel):
 
 @router.post("/seed", dependencies=[Depends(verify_admin)])
 async def trigger_seed(request: SeedRequest, background_tasks: BackgroundTasks):
-    background_tasks.add_task(seed_program, request.program_code)
+    background_tasks.add_task(seed_from_dataset, request.program_code)
     return {"status": "seeding_started", "program": request.program_code}
 
 

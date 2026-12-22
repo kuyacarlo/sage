@@ -18,6 +18,10 @@ from pydantic import ValidationError
 from sage.database import get_db
 from sage.models.cmo import CMORecordCreate
 
+# Gaffa API pipeline is retired; use seed_from_dataset() / load_dataset_into_db() instead.
+# The search_and_extract_cmo import has been removed.
+
+
 PROGRAM_NAME_MAP = {
     "BSCPE": "Bachelor of Science in Computer Engineering",
     "BSCS": "Bachelor of Science in Computer Science",

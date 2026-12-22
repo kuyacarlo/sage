@@ -17,6 +17,7 @@ Schema maps to cmo_records table:
 """
 import csv
 import json
+import logging
 import os
 import re
 from typing import Any
@@ -25,6 +26,8 @@ from pydantic import ValidationError
 
 from sage.database import get_db_pool
 from sage.models.cmo import CMORecordCreate
+
+logger = logging.getLogger(__name__)
 
 DATA_DIR = os.environ.get(
     "CHED_CMO_DATA_DIR",
@@ -155,18 +158,35 @@ def map_row_to_record(row: dict[str, Any]) -> dict[str, Any]:
     # Competency tags are not in the dataset; use category as a fallback
     competency_tags = [category] if category else []
 
-    return {
+    record = {
         "program_code": str(program_code).upper(),
-        "cmo_reference": cmo_reference,
-        "academic_year": year,
+        "cmo_reference": cmo_reference or None,
+        "academic_year": str(year) if year else None,
         "classification": classification,
         "year_level": year_level,
         "semester": semester,
-        "course_code": course_code.upper() if course_code else "UNKNOWN",
+        "course_code": course_code.upper() if course_code else "",
         "course_title": course_title,
         "competency_tags": competency_tags,
         "source": "ched_cmo_dataset",
     }
+
+    # Warn on fields CMORecordCreate requires or that the DB relies on
+    for field in ("program_code", "course_code", "course_title", "competency_tags"):
+        if not record[field]:
+            logger.warning(
+                "dataset row %r is missing critical field %s",
+                row.get("cmo_reference") or row.get("title"),
+                field,
+            )
+    if classification is None:
+        logger.warning(
+            "dataset row %r has no course classification (category=%r)",
+            row.get("cmo_reference") or row.get("title"),
+            category,
+        )
+
+    return record
 
 
 async def load_dataset_into_db(
