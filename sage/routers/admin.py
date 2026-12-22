@@ -3,7 +3,9 @@ from pydantic import BaseModel
 
 from sage.config import settings
 from sage.database import get_db_pool
+from sage.services.etl.cmo_corpus import corpus_stats, load_corpus_into_db
 from sage.services.etl.extractor import chunk_text_blocks, extract_all_chunks
+from sage.services.etl.load_cmo_dataset import get_dataset_stats
 from sage.services.etl.local_parser import process_pdf_locally
 from sage.services.etl.seeder import seed_from_dataset, upsert_records
 
@@ -17,6 +19,17 @@ def verify_admin(x_admin_key: str = Header(...)) -> None:
 
 class SeedRequest(BaseModel):
     program_code: str
+
+
+@router.get("/dataset/stats", dependencies=[Depends(verify_admin)])
+async def dataset_stats():
+    return {"index": get_dataset_stats(), "corpus": corpus_stats()}
+
+
+@router.post("/seed/corpus", dependencies=[Depends(verify_admin)])
+async def trigger_corpus_seed(background_tasks: BackgroundTasks):
+    background_tasks.add_task(load_corpus_into_db)
+    return {"status": "corpus_seeding_started"}
 
 
 @router.post("/seed", dependencies=[Depends(verify_admin)])
