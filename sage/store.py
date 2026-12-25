@@ -446,6 +446,8 @@ async def cache_upstream_document(
     markdown: str | None = None,
 ) -> None:
     """Upsert one upstream kurso document into the local read-through cache."""
+    cmo_reference = " ".join((cmo_reference or "").split())
+    title = " ".join((title or "").split())
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         await conn.execute(
@@ -521,7 +523,10 @@ async def list_cached_programs(query: str | None, limit: int = 20) -> list[dict[
                 SELECT id, cmo_reference, title, year, category, source_url, document_url
                 FROM upstream_documents
                 WHERE category = 'curriculum_program'
-                  AND (title ILIKE $1 OR cmo_reference ILIKE $1)
+                  AND (
+                      replace(title, chr(160), ' ') ILIKE $1
+                      OR replace(cmo_reference, chr(160), ' ') ILIKE $1
+                  )
                 ORDER BY year DESC NULLS LAST, cmo_reference
                 LIMIT $2
                 """,
@@ -550,8 +555,12 @@ async def search_cached_documents(
     limit: int = 10,
 ) -> list[dict[str, Any]]:
     """Fallback search over cached documents when kurso is unavailable."""
-    q = f"%{query.strip()}%"
-    clauses = ["(title ILIKE $1 OR cmo_reference ILIKE $1 OR coalesce(markdown, '') ILIKE $1)"]
+    q = f"%{' '.join(query.split())}%"
+    clauses = [
+        "(replace(title, chr(160), ' ') ILIKE $1 "
+        "OR replace(cmo_reference, chr(160), ' ') ILIKE $1 "
+        "OR coalesce(markdown, '') ILIKE $1)"
+    ]
     params: list[Any] = [q]
     if year is not None:
         params.append(year)
