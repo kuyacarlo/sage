@@ -18,7 +18,21 @@ _UNITS_INLINE_RE = re.compile(
 )
 _UNITS_BAD_TITLE = re.compile(
     r"\b(require|requires|required|student|students|shall|must|total|complete|minimum|"
-    r"maximum|semester|course units|credits|no\. of|number of|including|excluding)\b",
+    r"maximum|semester|course units|credits|no\. of|number of|including|excluding|"
+    r"lecture|laboratory|units for|contact hours|prerequisite)\b",
+    re.I,
+)
+_EQUIPMENT_TITLE_RE = re.compile(
+    r"\b(?:burette|beaker|flask|burner|furnace|crusher|pulverizer|oven|balance|microscope|"
+    r"tensiometer|thermometer|thermocouple|pipettes?|funnels?|cylinders?|hot plate|molds?|"
+    r"crucibles?|tongs|sieve|screens|lathe|roller|kit|hood|cell|electroplating|electrowinning|"
+    r"spectrophotometer|goniometer|stereonet|polishing|welder|mask|gloves|apron|hammer|anvil|"
+    r"motor|printer|plotter|calorimeter|glass slides|specimens)\b",
+    re.I,
+)
+_EQUIPMENT_HEADING_RE = re.compile(
+    r"(?:laboratory\s+(?:requirements?|equipment)|equipment\s+and\s+resources|"
+    r"lab\s+requirements|annex\s+iv\b.*equipment|annex\s+iv\s*[-—~])",
     re.I,
 )
 _PROGRAM_OF_STUDY_RE = re.compile(r"(?:course\s+units|first\s+semester|second\s+semester)", re.I)
@@ -26,8 +40,8 @@ _CODE_UNIT_TOKEN_RE = re.compile(r"\b([A-Z]{2,6})\s*-?\s*(\d{1,3})\s+(\d)\b")
 _COURSE_TITLE_LABEL_RE = re.compile(r"Course\s+(?:Title|Name)", re.I)
 _COURSE_TITLE_STOP_RE = re.compile(
     r"(?:Course\s+Description|Course\s+Credits?|Contact\s+Hours|Pre-?requisite|"
-    r"\bThis\s+(?:course|is|will|deals|focuses|includes|examines|explores|emphasizes|"
-    r"aims|equips|provides|introduces)\b|[|_—–=])",
+    r"\b(?:This|The|It)\s+(?:course|is|will|deals|covers|includes|focuses|examines|"
+    r"explores|emphasizes|aims|equips|provides|introduces)\b|[|_—–=])",
     re.I,
 )
 _COURSE_TITLE_TRAILING_STOPWORDS = {
@@ -190,8 +204,13 @@ def _course_title_line(title: str) -> str | None:
     candidate = _clean(title)
     candidate = re.split(r"\s+[—–:]\s+", candidate, maxsplit=1)[0]
     candidate = _strip_ocr_tail(candidate)
-    candidate = candidate.strip(" .;:,-—–")
+    candidate = candidate.strip(" .;:,-—–^")
     if not _valid_course(candidate):
+        return None
+    low = candidate.lower()
+    if low.startswith(("the course", "this course", "it covers", "it includes", "it deals")):
+        return None
+    if _EQUIPMENT_TITLE_RE.search(candidate):
         return None
     words = candidate.split()
     if len(words) > 18:
@@ -316,9 +335,13 @@ def extract_courses(markdown: str) -> CourseExtractionResult:
     if _title_lines(lines, program_code, bucket):
         methods.add("course_title_lines")
 
+    skip_unit_lines = False
     for line in lines:
         stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            skip_unit_lines = bool(_EQUIPMENT_HEADING_RE.search(stripped))
             continue
         if "|" in line and not _PROGRAM_OF_STUDY_RE.search(stripped):
             continue
@@ -338,17 +361,32 @@ def extract_courses(markdown: str) -> CourseExtractionResult:
             methods.add("code_lines")
             continue
         units_matches = list(_UNITS_INLINE_RE.finditer(stripped))
-        if units_matches:
+        if units_matches and not skip_unit_lines:
             for match in units_matches:
                 title = match.group("title")
                 try:
                     units_value = float(match.group("units"))
                 except ValueError:
                     continue
-                if units_value > 6 or _UNITS_BAD_TITLE.search(title) or len(title.split()) > 12:
+                if units_value > 6 or _UNITS_BAD_TITLE.search(title) or len(title.split()) > 10:
+                    continue
+                if _EQUIPMENT_TITLE_RE.search(title):
                     continue
                 if title.lower().startswith(
-                    ("total", "minimum", "maximum", "first", "second", "unit", "for ")
+                    (
+                        "total",
+                        "minimum",
+                        "maximum",
+                        "first",
+                        "second",
+                        "unit",
+                        "units",
+                        "for ",
+                        "lecture",
+                        "laboratory",
+                        "number",
+                        "no.",
+                    )
                 ):
                     continue
                 if title.lower().endswith("only") or title.lower().endswith("only)"):

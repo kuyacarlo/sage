@@ -58,13 +58,6 @@
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>',
   };
 
-  const KIND_LABELS = {
-    cmo_document: "Document",
-    source_pdf: "External PDF",
-    search: "Search",
-    cmo_search: "Search",
-  };
-
   async function api(path, options) {
     const opts = Object.assign({}, options || {});
     const headers = Object.assign({}, opts.headers || {});
@@ -336,12 +329,8 @@
       const label = document.createElement("span");
       label.className = "ref-label";
       label.textContent = ref.label;
-      const kind = document.createElement("span");
-      kind.className = "ref-kind";
-      kind.textContent = KIND_LABELS[ref.kind] || "Reference";
       link.appendChild(icon);
       link.appendChild(label);
-      link.appendChild(kind);
       li.appendChild(link);
       els.referencesList.appendChild(li);
     });

@@ -22,11 +22,11 @@ from sage.models.study import (
     SyllabusCreate,
     Topic,
 )
-from sage.programs import select_programs
+from sage.programs import parse_program_title, select_programs
 from sage.upstream.cmo import CmoClient, UpstreamError
 
-EXTRACTOR_VERSION = "courses-v2"
-BRIEF_VERSION = "brief-v2"
+EXTRACTOR_VERSION = "courses-v3"
+BRIEF_VERSION = "brief-v3"
 
 logger = logging.getLogger("sage.study")
 
@@ -381,9 +381,12 @@ async def _build_references(
                 document = None
 
     if document is not None:
+        display_title = parse_program_title(document.title) or document.title
+        if len(display_title) > 140:
+            display_title = display_title[:137].rstrip() + "…"
         refs.append(
             Reference(
-                label=f"{document.cmo_reference} — {document.title}",
+                label=f"{document.cmo_reference} — {display_title}",
                 url=f"{base}/api/v1/documents/{document.id}",
                 kind="cmo_document",
             )
@@ -399,7 +402,7 @@ async def _build_references(
     elif course.cmo_reference:
         refs.append(
             Reference(
-                label=f"{course.cmo_reference} (search upstream)",
+                label=f"{course.cmo_reference} — search CHED CMOs",
                 url=f"{base}/api/v1/search?dataset=cmo&q={quote(course.cmo_reference)}",
                 kind="cmo_search",
             )
@@ -408,16 +411,8 @@ async def _build_references(
     if course.course_title:
         refs.append(
             Reference(
-                label=f"Search CHED CMOs for: {course.course_title}",
+                label="Search related CHED CMOs",
                 url=(f"{base}/api/v1/search?dataset=cmo&q={quote(course.course_title)}&limit=10"),
-                kind="search",
-            )
-        )
-    if topics:
-        refs.append(
-            Reference(
-                label="Course topic outline (SAGE)",
-                url=f"{base}/api/v1/search?dataset=cmo&q={quote(topics[0].topic_name)}",
                 kind="search",
             )
         )

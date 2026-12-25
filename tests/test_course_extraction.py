@@ -66,6 +66,30 @@ def test_real_cmo38_extracts_program_of_study_codes():
     assert any("program_of_study_tokens" in result.diagnostics["method"] for _ in [0])
 
 
+def test_course_descriptions_and_lab_equipment_are_not_courses():
+    markdown = """# CMO No. 16, Series of 2025
+
+## Course Specifications
+
+Course Name STATICS OF RIGID BODIES The course deals with the forces acting on non-moving bodies. It covers
+Course Credits 3 units
+
+Course Name The course deals with the forces acting on bodies in motion. It includes
+Course Credits 3 units
+
+## ANNEX IV — LABORATORY REQUIREMENTS FOR BS METALLURGICAL ENGINEERING
+
+2. Fire Assaying of Ores crusher 1 unit
+3. Determination of gold in Bunsen burner 1 unit
+"""
+    result = extract_courses(markdown)
+    titles = [course.course_title for course in result.courses]
+    assert "STATICS OF RIGID BODIES" in titles
+    assert not any("The course deals" in title for title in titles)
+    assert not any("Bunsen burner" in title for title in titles)
+    assert not any("crusher" in title.lower() for title in titles)
+
+
 def test_real_cmo74_extracts_beed_annex_course_titles():
     payload = json.loads((FIXTURES / "cmo74_s2017.json").read_text(encoding="utf-8"))
     result = extract_courses(payload["markdown"])
