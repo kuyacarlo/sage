@@ -83,55 +83,60 @@ def fake_db(monkeypatch):
     return conn
 
 
-async def _seed(conn, **overrides):
-    values = {
-        "cmo_reference": "CMO No. 16, series of 2025",
-        "academic_year": "2025",
-        "title": "Curriculum Standards",
-        "category": "curriculum_program",
-        "url": "https://example.gov/CMO-16-Series-2025.pdf",
-        "text": "curriculum body text",
-        "source": "ched_cmo_pdf",
-    }
-    values.update(overrides)
-    outcome = await cmo_documents.upsert_document(conn, **values)
-    return outcome
+async def _seed(
+    conn,
+    *,
+    cmo_reference: str = "CMO No. 16, series of 2025",
+    academic_year: str | None = "2025",
+    title: str = "Curriculum Standards",
+    category: str = "curriculum_program",
+    url: str = "https://example.gov/CMO-16-Series-2025.pdf",
+    text: str = "curriculum body text",
+    source: str = "ched_cmo_pdf",
+    force: bool = False,
+) -> str:
+    return await cmo_documents.upsert_document(
+        conn,
+        cmo_reference=cmo_reference,
+        academic_year=academic_year,
+        title=title,
+        category=category,
+        url=url,
+        text=text,
+        source=source,
+        force=force,
+    )
+
+
+async def _upsert_listing(conn, *, text: str, source: str, force: bool = False) -> str:
+    return await cmo_documents.upsert_document(
+        conn,
+        cmo_reference="CMO No. 1, series of 2025",
+        academic_year="2025",
+        title="Scholarships",
+        category="scholarship_student_services",
+        url="https://example.gov/CMO-No.01-s2025.pdf",
+        text=text,
+        source=source,
+        force=force,
+    )
 
 
 async def test_upsert_document_insert_skip_and_force(fake_db):
     conn = fake_db
-    kwargs = {
-        "cmo_reference": "CMO No. 1, series of 2025",
-        "academic_year": "2025",
-        "title": "Scholarships",
-        "category": "scholarship_student_services",
-        "url": "https://example.gov/CMO-No.01-s2025.pdf",
-        "text": "hello",
-        "source": "ched_cmo_listing",
-    }
-    assert await cmo_documents.upsert_document(conn, **kwargs) == "inserted"
+    assert await _upsert_listing(conn, text="hello", source="ched_cmo_listing") == "inserted"
     stored = conn.docs["CMO No. 1, series of 2025"]
     assert stored["text"] == "hello"
     assert stored["text_chars"] == 5
     assert stored["source"] == "ched_cmo_listing"
 
-    assert (
-        await cmo_documents.upsert_document(
-            conn, **{**kwargs, "text": "new text", "source": "ched_cmo_pdf"}
-        )
-        == "skipped"
-    )
+    assert await _upsert_listing(conn, text="new text", source="ched_cmo_pdf") == "skipped"
     stored = conn.docs["CMO No. 1, series of 2025"]
     assert stored["text"] == "hello"
     assert stored["source"] == "ched_cmo_listing"
 
     assert (
-        await cmo_documents.upsert_document(
-            conn,
-            **{**kwargs, "text": "new text", "source": "ched_cmo_pdf"},
-            force=True,
-        )
-        == "updated"
+        await _upsert_listing(conn, text="new text", source="ched_cmo_pdf", force=True) == "updated"
     )
     stored = conn.docs["CMO No. 1, series of 2025"]
     assert stored["text"] == "new text"
@@ -223,7 +228,7 @@ async def test_search_cmo_returns_snippet_and_applies_filters(fake_db):
 
 async def test_search_cmo_ignores_invalid_years_and_clamps_limit(fake_db):
     conn = fake_db
-    await cmo_documents.search_cmo("x", year_min=99, year_max="nope", limit=500)
+    await cmo_documents.search_cmo("x", year_min=99, year_max=99999, limit=500)
     sql, args = conn.calls[-1]
     assert list(args) == ["%x%", 100]
     assert "academic_year >=" not in sql
@@ -237,6 +242,7 @@ async def test_get_cmo_pagination_and_clamps(fake_db):
     ref = "CMO No. 16, series of 2025"
 
     full = await cmo_documents.get_cmo(ref)
+    assert full is not None
     assert full["text"] == "abcdefghij"
     assert full["text_chars"] == 10
     assert full["offset"] == 0
@@ -245,26 +251,31 @@ async def test_get_cmo_pagination_and_clamps(fake_db):
     assert full["source"] == "ched_cmo_pdf"
 
     page = await cmo_documents.get_cmo(ref, offset=3, limit_chars=4)
+    assert page is not None
     assert page["text"] == "defg"
     assert page["has_more"] is True
     assert page["offset"] == 3
     assert page["limit_chars"] == 4
 
     tail = await cmo_documents.get_cmo(ref, offset=8, limit_chars=10)
+    assert tail is not None
     assert tail["text"] == "ij"
     assert tail["has_more"] is False
 
     past_end = await cmo_documents.get_cmo(ref, offset=50, limit_chars=10)
+    assert past_end is not None
     assert past_end["text"] == ""
     assert past_end["has_more"] is False
 
     clamped = await cmo_documents.get_cmo(ref, offset=-5, limit_chars=0)
+    assert clamped is not None
     assert clamped["offset"] == 0
     assert clamped["limit_chars"] == 1
     assert clamped["text"] == "a"
     assert clamped["has_more"] is True
 
     huge = await cmo_documents.get_cmo(ref, limit_chars=999999)
+    assert huge is not None
     assert huge["limit_chars"] == 200000
 
 
