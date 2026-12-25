@@ -85,7 +85,9 @@ async def upsert_records(records: list[dict], program_code: str) -> tuple[int, i
                     """INSERT INTO programs (program_code, program_name, degree_level)
                        VALUES ($1, $2, $3)
                        ON CONFLICT (program_code) DO NOTHING""",
-                    prog, prog_name, "Undergraduate",
+                    prog,
+                    prog_name,
+                    "Undergraduate",
                 )
 
                 # Sanitize noisy semester/year data
@@ -152,6 +154,7 @@ async def seed_from_dataset(program_code: str | None = None) -> dict:
         Dict with status and inserted/failed counts.
     """
     from sage.services.etl.load_cmo_dataset import load_dataset_into_db
+
     result = await load_dataset_into_db(program_code=program_code)
     print(f"[dataset] Loaded CMO records: inserted={result['inserted']}, failed={result['failed']}")
     return result
@@ -163,4 +166,5 @@ def get_dataset_stats() -> dict[str, Any]:
     Useful for API endpoints or admin UI to inform users about dataset coverage.
     """
     from sage.services.etl.load_cmo_dataset import get_dataset_stats as _stats
+
     return _stats()

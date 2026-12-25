@@ -15,6 +15,7 @@ Schema maps to cmo_records table:
   year_level, semester, course_code, course_title,
   competency_tags, source
 """
+
 import csv
 import json
 import logging
