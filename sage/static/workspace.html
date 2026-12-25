@@ -35,12 +35,19 @@
 
   <div class="workspace-shell">
     <aside class="sidebar" aria-label="Program and courses">
-      <section class="program-context" aria-labelledby="program-heading">
-        <h2 id="program-heading">Loading program…</h2>
-        <p class="meta" id="program-meta">Fetching CHED curriculum program.</p>
+      <section id="program-picker" aria-labelledby="program-picker-heading">
+        <h2 id="program-picker-heading">Programs</h2>
+        <p class="meta">Select a CHED curriculum program to see its courses and study brief.</p>
+        <div class="course-list" id="program-list" role="group" aria-label="CHED curriculum programs"></div>
       </section>
 
-      <section aria-labelledby="courses-heading">
+      <section id="program-context" class="program-context" aria-labelledby="program-heading" hidden>
+        <h2 id="program-heading"></h2>
+        <p class="meta" id="program-meta"></p>
+        <p><button class="text-button" id="change-program" type="button">Change program</button></p>
+      </section>
+
+      <section id="courses-section" aria-labelledby="courses-heading" hidden>
         <h2 id="courses-heading">Courses</h2>
         <div class="course-list" id="course-list" role="group" aria-label="Courses in this program"></div>
       </section>
@@ -49,7 +56,7 @@
     </aside>
 
     <main class="workspace-main" id="main">
-      <div id="main-status" class="empty-state" role="status" aria-live="polite">Loading study workspace…</div>
+      <div id="main-status" class="empty-state" role="status" aria-live="polite">Loading programs…</div>
 
       <div id="course-view" hidden>
         <div class="course-header">
@@ -104,7 +111,7 @@
   <dialog id="syllabus-dialog" aria-labelledby="syllabus-dialog-title">
     <form class="dialog-body" id="syllabus-form" method="dialog">
       <h2 id="syllabus-dialog-title">Upload class syllabus</h2>
-      <p class="form-field" id="syllabus-course-label">Course: <strong id="syllabus-course-name"></strong></p>
+      <p class="form-field" id="syllabus-course-label"></p>
       <div class="form-field">
         <label class="field-label" for="syllabus-title">Syllabus title (optional)</label>
         <input class="field-input" id="syllabus-title" name="title" type="text" maxlength="200">

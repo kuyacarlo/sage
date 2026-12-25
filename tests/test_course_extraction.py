@@ -66,6 +66,23 @@ def test_real_cmo38_extracts_program_of_study_codes():
     assert any("program_of_study_tokens" in result.diagnostics["method"] for _ in [0])
 
 
+def test_real_cmo74_extracts_beed_annex_course_titles():
+    payload = json.loads((FIXTURES / "cmo74_s2017.json").read_text(encoding="utf-8"))
+    result = extract_courses(payload["markdown"])
+    titles = {course.course_title for course in result.courses}
+    assert result.diagnostics["program_code"] == "BEEd"
+    assert "course_title_lines" in result.diagnostics["method"]
+    assert "The Child and Adolescent Learners and Learning Principles" in titles
+    assert "The Teaching Profession" in titles
+    assert "Content and Pedagogy in the Mother-tongue" in titles
+    assert "Teaching Arts in the Elementary Grades" in titles
+    assert "Research in Teaching" in titles
+    assert "Course Credit" not in titles
+    assert "Elective" not in titles
+    assert all(course.evidence for course in result.courses)
+    assert len(result.courses) >= 20
+
+
 def test_real_cmo30_extracts_unit_listed_course_titles():
     payload = json.loads((FIXTURES / "cmo30_s2004.json").read_text(encoding="utf-8"))
     result = extract_courses(payload["markdown"])

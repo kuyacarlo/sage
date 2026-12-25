@@ -23,6 +23,25 @@ _UNITS_BAD_TITLE = re.compile(
 )
 _PROGRAM_OF_STUDY_RE = re.compile(r"(?:course\s+units|first\s+semester|second\s+semester)", re.I)
 _CODE_UNIT_TOKEN_RE = re.compile(r"\b([A-Z]{2,6})\s*-?\s*(\d{1,3})\s+(\d)\b")
+_COURSE_TITLE_LABEL_RE = re.compile(r"Course\s+(?:Title|Name)", re.I)
+_COURSE_TITLE_STOP_RE = re.compile(
+    r"(?:Course\s+Description|Course\s+Credits?|Contact\s+Hours|Pre-?requisite|"
+    r"\bThis\s+(?:course|is|will|deals|focuses|includes|examines|explores|emphasizes|"
+    r"aims|equips|provides|introduces)\b|[|_—–=])",
+    re.I,
+)
+_COURSE_TITLE_TRAILING_STOPWORDS = {
+    "and",
+    "or",
+    "the",
+    "of",
+    "in",
+    "for",
+    "with",
+    "to",
+    "a",
+    "an",
+}
 _PROGRAM_PAREN_RE = re.compile(r"\(([A-Z][A-Za-z]*(?:\s+[A-Z][A-Za-z]*){0,3})\)")
 _PROGRAM_TITLE_RE = re.compile(r"(?:Bachelor of(?: Science| Arts)?|Bachelor of)\s+(.+)", re.I)
 _MD_EMPHASIS_RE = re.compile(r"[*_`]+")
@@ -33,6 +52,10 @@ _BAD_UNIT_TITLES = re.compile(
 )
 _TITLE_STRIP_SUFFIX_RE = re.compile(
     r"\s*(?:\((?:\d+(?:\.\d+)?)\s*units?\)|[-–—]\s*\d+(?:\.\d+)?\s*units?)\s*$", re.I
+)
+_OCR_NOISE_TAIL_RE = re.compile(r"(?:\s+(?:ae|se|ree|ee|tt|oe|ai|a|al|es))+$", re.I)
+_GENERIC_TITLE_RE = re.compile(
+    r"^(?:course|course\s+credits?|electives?|units?|description)$", re.I
 )
 
 
@@ -54,10 +77,27 @@ def _clean_title(value: str) -> str:
     return value.strip(" -–—:;.,")
 
 
+def _strip_ocr_tail(value: str) -> str:
+    cleaned = value
+    for _ in range(3):
+        next_value = _OCR_NOISE_TAIL_RE.sub("", cleaned).strip(" -–—:;.,")
+        words = next_value.split()
+        if len(words) > 2 and words[-1].lower() in {"course", "courses"}:
+            next_value = " ".join(words[:-1]).strip(" -–—:;.,")
+        if next_value == cleaned:
+            break
+        cleaned = next_value
+    return cleaned
+
+
 def _valid_course(title: str) -> bool:
     if not title or len(title) < 3 or len(title) > 160:
         return False
     if not any(ch.isalpha() for ch in title):
+        return False
+    if not title[0].isupper():
+        return False
+    if _GENERIC_TITLE_RE.match(title):
         return False
     if (
         _BAD_UNIT_TITLES.search(title)
@@ -146,6 +186,53 @@ def _table_rows(lines: list[str]) -> list[tuple[list[str], str]]:
     return rows
 
 
+def _course_title_line(title: str) -> str | None:
+    candidate = _clean(title)
+    candidate = re.split(r"\s+[—–:]\s+", candidate, maxsplit=1)[0]
+    candidate = _strip_ocr_tail(candidate)
+    candidate = candidate.strip(" .;:,-—–")
+    if not _valid_course(candidate):
+        return None
+    words = candidate.split()
+    if len(words) > 18:
+        return None
+    if words[-1].lower() in _COURSE_TITLE_TRAILING_STOPWORDS:
+        return None
+    if candidate.lower().startswith(("description", "credits", "credit", "units")):
+        return None
+    return candidate
+
+
+def _title_lines(
+    lines: list[str], program_code: str | None, bucket: dict[tuple[str, str], ExtractedCourse]
+) -> int:
+    """Extract course titles from prose-style CMO course specifications.
+
+    Many CHED PSG annexes list courses as ``Course Title | ...`` or
+    ``Course Name ...`` inside noisy OCR prose rather than as markdown tables.
+    """
+    found = 0
+    for line in lines:
+        compact = _clean(line)
+        for match in _COURSE_TITLE_LABEL_RE.finditer(compact):
+            remainder = compact[match.end() :].lstrip(" |_—–:.-")
+            stop = _COURSE_TITLE_STOP_RE.search(remainder)
+            raw_title = remainder[: stop.start()] if stop else remainder
+            title = _course_title_line(raw_title)
+            if title is None:
+                continue
+            _add(
+                bucket,
+                program_code=program_code,
+                code="",
+                title=title,
+                units=None,
+                evidence=line[:300],
+            )
+            found += 1
+    return found
+
+
 def _table_courses(
     lines: list[str], program_code: str | None, bucket: dict[tuple[str, str], ExtractedCourse]
 ) -> int:
@@ -226,6 +313,9 @@ def extract_courses(markdown: str) -> CourseExtractionResult:
     if table_rows:
         methods.add("tables")
 
+    if _title_lines(lines, program_code, bucket):
+        methods.add("course_title_lines")
+
     for line in lines:
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
@@ -273,6 +363,7 @@ def extract_courses(markdown: str) -> CourseExtractionResult:
                 )
                 methods.add("unit_lines")
             continue
+
         if _PROGRAM_OF_STUDY_RE.search(stripped) and ("course units" in stripped.lower()):
             found_any = False
             for token in _CODE_UNIT_TOKEN_RE.finditer(stripped):

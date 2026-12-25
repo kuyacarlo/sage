@@ -667,6 +667,24 @@ svg {
   margin-top: 0.4rem;
 }
 
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 1.5rem;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration-thickness: 0.14em;
+}
+
 .course-list {
   display: flex;
   flex-direction: column;

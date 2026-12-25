@@ -163,7 +163,35 @@ async def save_cmo_courses(
                         run_id,
                     )
                 saved.append(_course(row))
+            if saved:
+                await conn.execute(
+                    """
+                    DELETE FROM courses
+                    WHERE source = 'cmo' AND cmo_reference = $1
+                      AND NOT (id = ANY($2::uuid[]))
+                    """,
+                    cmo_reference,
+                    [course.id for course in saved],
+                )
             return saved, run_id
+
+
+async def latest_cmo_extractor(cmo_reference: str) -> str | None:
+    """Return the extractor version string for the most recent courses of a CMO."""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        value = await conn.fetchval(
+            """
+            SELECT er.extractor
+            FROM extraction_runs er
+            JOIN courses c ON c.extraction_run_id = er.id
+            WHERE c.cmo_reference = $1
+            ORDER BY er.created_at DESC
+            LIMIT 1
+            """,
+            cmo_reference,
+        )
+    return str(value) if value is not None else None
 
 
 async def list_courses_for_cmo(cmo_reference: str) -> list[Course]:

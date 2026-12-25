@@ -30,6 +30,9 @@ jobs:
       - name: Run Ruff format check
         run: uv run ruff format . --check
 
+      - name: Run tests
+        run: uv run pytest -q
+
       - name: Type Checking (ty)
         run: uvx ty check
 

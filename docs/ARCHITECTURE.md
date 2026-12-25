@@ -1,7 +1,8 @@
 # SAGE architecture
 
-Status: implemented backend at `rearchitect` (core chain + tests; UI pending
-user grilling). The LLM enrichment layer is deliberately not built yet.
+Status: implemented backend + static UI at `rearchitect` (core chain, tests,
+landing page, program-first study workspace). The LLM enrichment layer is
+deliberately not built yet; extraction stays deterministic and provenance-first.
 
 ## Components and boundaries
 
@@ -97,6 +98,7 @@ extractor returned nothing (see `store.save_cmo_courses`).
 
 | Step | MCP tool | HTTP | Backed by |
 | --- | --- | --- | --- |
+| Program picker | `search_programs` | `GET /api/programs` | upstream `CmoClient.search`/`list_documents` (curriculum_program) |
 | Search CMO | `search_cmo` | `GET /api/search` | upstream `CmoClient.search` |
 | Get CMO | `get_cmo` | `GET /api/cmo/{id_or_reference}` | upstream `CmoClient.resolve` |
 | Get courses (extract/cache) | `get_courses` | `GET /api/cmo/{id_or_reference}/courses` | `sage/extract/courses.py` + `store.save_cmo_courses` |
@@ -124,23 +126,26 @@ fulltext when markdown is absent). MCP is mounted at `/mcp-server`.
 | `sage/services/study.py` | Orchestration: extract -> store -> brief composition | Implemented |
 | `sage/routers/study.py` | HTTP API under `/api` | Implemented |
 | `sage/mcp/server.py` | FastMCP tools + `cmo://` resource | Implemented |
-| `sage/main.py` | ASGI entrypoint (`sage.main:app`); DB connect on startup, MCP mounted at `/mcp-server` | Implemented |
-| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 18 tests passing |
+| `sage/main.py` | ASGI entrypoint (`sage.main:app`); DB connect on startup, MCP mounted at `/mcp-server`, static UI at `/` and `/workspace` | Implemented |
+| `sage/static/` | Landing page, program-first study workspace, Oxford Academe CSS tokens, JS wiring | Implemented, Playwright/axe proven |
+| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 27 tests passing |
 
 ### Extraction limits (known)
 
-The CMO course extractor is deliberately conservative. OCR-flattened
-program-of-study tables yield only explicit `CODE N UNITS` tokens (e.g. `GE 1`,
-`PE 4`, `NSTP 1`) plus explicit `CODE — Title` / `Title N units` lines and real
-markdown tables; prose tables without codes are reported in diagnostics rather
-than guessed. Improving structured curriculum extraction (and optional grounded
+The CMO course extractor is deliberately conservative. It reads markdown
+tables, explicit `CODE — Title` / `Title N units` lines, explicit
+`CODE N UNITS` tokens in flattened programs of study, and prose-style
+`Course Title` / `Course Name` specification lines in CHED PSG annexes (for
+example CMO No. 74 s2017 BEEd yields 24 courses). OCR noise still survives in
+some taxonomy titles; anything unparsed is reported in diagnostics rather than
+guessed. Improving structured curriculum extraction (and optional grounded
 LLM extraction) is the next product step.
 
-## Deferred / not in SAGE core
+## Out of scope / optional
 
-- **UI**: static landing (`/`, `sage/static/landing.html`) and program-first study
-  workspace (`/workspace`, `sage/static/workspace.html`) using the Oxford
-  Academe tokens in `sage/static/styles.css`. Backed by `/api/programs`,
+- **UI**: served as static files from `sage/static/` at `/` (landing) and
+  `/workspace` (program-first study workspace), using the Oxford Academe tokens
+  in `sage/static/styles.css`. Backed by `/api/programs`,
   `/api/cmo/{id}/courses`, `/api/courses/{id}/topics`,
   `/api/courses/{id}/study-brief`, and `POST /api/syllabi`.
 - **Notion**: optional publish connector later; no Notion code in core.

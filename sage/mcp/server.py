@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from fastmcp import FastMCP
 from pydantic import BaseModel
@@ -86,7 +87,7 @@ async def upload_syllabus(
         text=text,
         title=title,
         course_hint=course_hint,
-        course_id=course_id,  # type: ignore[arg-type]
+        course_id=UUID(course_id) if course_id else None,
         source_filename=source_filename,
     )
     return await study.register_syllabus(payload)

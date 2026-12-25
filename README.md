@@ -71,7 +71,7 @@ to Postgres. `docker compose up -d` runs both `db` (postgres:17-alpine) and `web
 | HTTP routers (`sage/routers/study.py`) | Implemented under `/api` |
 | MCP surface (`sage/mcp/server.py`) | Implemented (8 tools + `cmo://` resource) |
 | `sage/main.py` | Implemented (`/health`, `/`, `/api`, `/mcp-server`) |
-| Tests | 19 offline tests passing (`pytest -q`) |
+| Tests | 27 offline tests passing (`pytest -q`) |
 | UI | Landing at `/`, study workspace at `/workspace` (static HTML/CSS/JS, Oxford Academe design system) |
 | Notion publish connector | Optional, later — not in core |
 
@@ -87,8 +87,8 @@ to Postgres. `docker compose up -d` runs both `db` (postgres:17-alpine) and `web
 
 ### MCP tools
 
-`search_cmo`, `get_cmo`, `get_courses`, `get_course`, `get_topics`,
-`upload_syllabus`, `get_syllabus`, `get_study_brief`, plus the
+`search_programs`, `search_cmo`, `get_cmo`, `get_courses`, `get_course`,
+`get_topics`, `upload_syllabus`, `get_syllabus`, `get_study_brief`, plus the
 `cmo://{id_or_reference}` resource.
 
 ## Legacy snapshot

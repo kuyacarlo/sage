@@ -76,10 +76,10 @@ class ParsedSyllabus(BaseModel):
 
 
 class SyllabusCreate(BaseModel):
-    text: str = Field(min_length=1)
-    title: str | None = None
-    source_filename: str | None = None
-    course_hint: str | None = None
+    text: str = Field(min_length=1, max_length=200_000)
+    title: str | None = Field(None, max_length=200)
+    source_filename: str | None = Field(None, max_length=255)
+    course_hint: str | None = Field(None, max_length=200)
     course_id: UUID | None = None
 
 

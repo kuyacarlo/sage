@@ -76,6 +76,20 @@ def test_programs_route(monkeypatch):
     assert response.json()[0]["cmo_reference"] == "CMO No. 30, Series of 2004"
 
 
+def test_syllabus_payload_limits():
+    import pytest
+    from pydantic import ValidationError
+
+    from sage.models.study import SyllabusCreate
+
+    with pytest.raises(ValidationError):
+        SyllabusCreate(text="")
+    with pytest.raises(ValidationError):
+        SyllabusCreate(text="x" * 200_001)
+    with pytest.raises(ValidationError):
+        SyllabusCreate(text="ok", title="x" * 201)
+
+
 def test_courses_and_study_brief_routes(monkeypatch):
     course_id = "11111111-1111-1111-1111-111111111111"
 

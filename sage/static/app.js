@@ -20,8 +20,13 @@
     programForm: $("program-form"),
     programInput: $("program-input"),
     programResults: $("program-results"),
+    programPicker: $("program-picker"),
+    programList: $("program-list"),
+    programContext: $("program-context"),
     programHeading: $("program-heading"),
     programMeta: $("program-meta"),
+    changeProgram: $("change-program"),
+    coursesSection: $("courses-section"),
     courseList: $("course-list"),
     mainStatus: $("main-status"),
     courseView: $("course-view"),
@@ -35,7 +40,7 @@
     openSyllabus: $("open-syllabus"),
     dialog: $("syllabus-dialog"),
     syllabusForm: $("syllabus-form"),
-    syllabusCourseName: $("syllabus-course-name"),
+    syllabusCourseLabel: $("syllabus-course-label"),
     syllabusTitle: $("syllabus-title"),
     syllabusText: $("syllabus-text"),
     syllabusError: $("syllabus-error"),
@@ -143,6 +148,33 @@
     }
   }
 
+  function renderProgramList(programs) {
+    els.programList.innerHTML = "";
+    if (!programs.length) {
+      const note = document.createElement("p");
+      note.className = "meta";
+      note.textContent = "No programs found. Search for a program above.";
+      els.programList.appendChild(note);
+      return;
+    }
+    programs.forEach((program) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "course-row";
+      const title = document.createElement("span");
+      title.textContent = program.title;
+      const meta = document.createElement("span");
+      meta.className = "meta";
+      meta.textContent = [program.cmo_reference, program.year].filter(Boolean).join(" · ");
+      button.appendChild(title);
+      button.appendChild(meta);
+      button.addEventListener("click", () => {
+        selectProgram(program);
+      });
+      els.programList.appendChild(button);
+    });
+  }
+
   function renderProgramContext() {
     const program = state.program;
     if (!program) return;
@@ -155,6 +187,30 @@
     link.rel = "noopener";
     link.textContent = "Open CMO";
     els.programMeta.appendChild(link);
+  }
+
+  async function resetToProgramPicker() {
+    state.program = null;
+    state.courses = [];
+    state.course = null;
+    state.topics = [];
+    state.brief = null;
+    els.programInput.value = "";
+    els.programPicker.hidden = false;
+    els.programContext.hidden = true;
+    els.coursesSection.hidden = true;
+    closeProgramResults();
+    setStatus("Select your program to see its courses, topics, and study brief.");
+    try {
+      const programs = await api("/api/programs?limit=24");
+      state.programs = Array.isArray(programs) ? programs : [];
+      renderProgramList(state.programs);
+      renderProgramResults(state.programs);
+    } catch (error) {
+      state.programs = [];
+      renderProgramList([]);
+    }
+    els.programInput.focus();
   }
 
   function renderCourses() {
@@ -186,6 +242,11 @@
       });
       els.courseList.appendChild(button);
     });
+  }
+
+  function renderSyllabusContext(course) {
+    els.programHeading.textContent = "Class syllabus";
+    els.programMeta.textContent = "Started from " + course.course_title;
   }
 
   function renderCourseHeader() {
@@ -330,6 +391,9 @@
     state.course = null;
     els.programInput.value = program.title;
     closeProgramResults();
+    els.programPicker.hidden = true;
+    els.programContext.hidden = false;
+    els.coursesSection.hidden = false;
     renderProgramContext();
     renderCourses();
     setStatus("Loading courses from the CHED curriculum document…");
@@ -350,21 +414,14 @@
   }
 
   async function init() {
-    const query = "Elementary Education";
     try {
-      const programs = await api("/api/programs?q=" + encodeURIComponent(query));
+      const programs = await api("/api/programs?limit=24");
       state.programs = Array.isArray(programs) ? programs : [];
-      const preferred =
-        state.programs.find((p) => p.cmo_reference === "CMO No. 30, Series of 2004") ||
-        state.programs.find((p) => /elementary education/i.test(p.title)) ||
-        state.programs[0];
-      if (preferred) {
-        await selectProgram(preferred);
-      } else {
-        setStatus("Search for your program above to begin.");
-        els.programInput.focus();
-      }
+      renderProgramList(state.programs);
+      setStatus("Select your program to see its courses, topics, and study brief.");
     } catch (error) {
+      state.programs = [];
+      renderProgramList([]);
       setStatus("Could not reach the program service: " + error.message, "error");
     }
   }
@@ -380,11 +437,11 @@
   });
 
   els.programInput.addEventListener("focus", function () {
-    if (state.programs.length) {
-      renderProgramResults(state.programs);
-    } else {
-      searchPrograms(els.programInput.value.trim());
-    }
+    renderProgramResults(state.programs);
+  });
+
+  els.changeProgram.addEventListener("click", function () {
+    resetToProgramPicker();
   });
 
   els.programForm.addEventListener("submit", function (event) {
@@ -428,11 +485,9 @@
 
   // Syllabus dialog
   els.openSyllabus.addEventListener("click", function () {
-    if (!state.course) {
-      setStatus("Select a course before uploading a class syllabus.", "error");
-      return;
-    }
-    els.syllabusCourseName.textContent = state.course.course_title;
+    els.syllabusCourseLabel.textContent = state.course
+      ? "Course: " + state.course.course_title
+      : "No course selected. SAGE will create a course from the syllabus metadata.";
     els.syllabusError.hidden = true;
     els.syllabusError.textContent = "";
     els.dialog.showModal();
@@ -445,7 +500,6 @@
 
   els.syllabusForm.addEventListener("submit", async function (event) {
     event.preventDefault();
-    if (!state.course) return;
     const text = els.syllabusText.value.trim();
     if (!text) {
       els.syllabusError.textContent = "Paste your class syllabus text first.";
@@ -459,13 +513,29 @@
       const payload = {
         text: text,
         title: els.syllabusTitle.value.trim() || null,
-        course_id: state.course.id,
       };
-      await api("/api/syllabi", { method: "POST", body: JSON.stringify(payload) });
+      if (state.course) {
+        payload.course_id = state.course.id;
+      }
+      const result = await api("/api/syllabi", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
       els.dialog.close();
       els.syllabusTitle.value = "";
       els.syllabusText.value = "";
-      await selectCourse(state.course);
+      if (state.course) {
+        await selectCourse(state.course);
+      } else if (result && result.course) {
+        state.courses = [result.course];
+        state.course = result.course;
+        closeProgramResults();
+        els.programPicker.hidden = true;
+        els.programContext.hidden = false;
+        els.coursesSection.hidden = false;
+        renderSyllabusContext(result.course);
+        await selectCourse(result.course);
+      }
     } catch (error) {
       els.syllabusError.textContent = "Could not save the syllabus: " + error.message;
       els.syllabusError.hidden = false;

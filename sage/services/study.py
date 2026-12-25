@@ -23,7 +23,7 @@ from sage.models.study import (
 )
 from sage.upstream.cmo import CmoClient, UpstreamError, UpstreamNotFound
 
-EXTRACTOR_VERSION = "courses-v1"
+EXTRACTOR_VERSION = "courses-v2"
 BRIEF_VERSION = "brief-v2"
 
 
@@ -97,13 +97,15 @@ async def get_courses(
 
     existing = await store.list_courses_for_cmo(document.cmo_reference)
     if existing and not refresh:
-        return {
-            "cmo_reference": document.cmo_reference,
-            "title": document.title,
-            "upstream_document_id": document.id,
-            "courses": [course.model_dump(mode="json") for course in existing],
-            "extraction": {"cached": True, "courses_found": len(existing)},
-        }
+        extractor = await store.latest_cmo_extractor(document.cmo_reference)
+        if extractor and extractor.startswith(EXTRACTOR_VERSION):
+            return {
+                "cmo_reference": document.cmo_reference,
+                "title": document.title,
+                "upstream_document_id": document.id,
+                "courses": [course.model_dump(mode="json") for course in existing],
+                "extraction": {"cached": True, "courses_found": len(existing)},
+            }
 
     result = extract_courses(document.markdown)
     ext = result.diagnostics.get("method", "deterministic")
