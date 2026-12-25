@@ -1,0 +1,8 @@
+[Unit]
+Description=Back up SAGE Postgres database
+After=sage-db.service
+
+[Service]
+Type=oneshot
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/home/kaoru/sage/backup.sh

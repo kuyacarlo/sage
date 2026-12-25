@@ -128,7 +128,8 @@ fulltext when markdown is absent). MCP is mounted at `/mcp-server`.
 | `sage/mcp/server.py` | FastMCP tools + `cmo://` resource | Implemented |
 | `sage/main.py` | ASGI entrypoint (`sage.main:app`); DB connect on startup, MCP mounted at `/mcp-server`, static UI at `/` and `/workspace` | Implemented |
 | `sage/static/` | Landing page, program-first study workspace, Oxford Academe CSS tokens, JS wiring | Implemented, Playwright/axe proven |
-| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 27 tests passing |
+| `sage/security.py` | Sliding-window upload rate limiter, body-size guard, security headers | Implemented |
+| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 29 tests passing |
 
 ### Extraction limits (known)
 

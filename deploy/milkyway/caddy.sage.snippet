@@ -2,5 +2,8 @@ sage.kuyacarlo.dev {
 	tls {
 		dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 	}
-	reverse_proxy http://100.112.14.246:5463
+	reverse_proxy http://100.112.14.246:5463 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
 }

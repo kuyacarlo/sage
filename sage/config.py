@@ -13,6 +13,11 @@ class Settings(BaseSettings):
 
     admin_key: str | None = None
 
+    # Public write endpoint limits (per client IP)
+    syllabus_rate_limit_per_minute: int = 5
+    syllabus_rate_limit_per_hour: int = 20
+    max_request_bytes: int = 262_144
+
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 

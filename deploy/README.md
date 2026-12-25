@@ -6,13 +6,39 @@ Live URL: <https://sage.kuyacarlo.dev>
 
 - **andromeda** runs the app containers and Postgres:
   - `sage-db` — `docker.io/library/postgres:17-alpine`, named volume `sage_db_data`, network `sage`
-  - `sage-web` — `localhost/sage:latest`, built from this repo, published on `0.0.0.0:5463`
+  - `sage-web` — `localhost/sage:latest`, built from this repo, published only on the
+    NetBird address `100.112.14.246:5463` (not LAN/public)
   - Env file: `/home/kaoru/sage/sage.env` (mode `600`, generated on host; never committed)
   - Source/build context: `/home/kaoru/sage/src`
   - Quadlet units: `~/.config/containers/systemd/sage/sage-db.container`, `sage-web.container`
+  - Backups: `sage-backup.timer` runs `/home/kaoru/sage/backup.sh` daily at 03:30,
+    writes gzipped custom-format dumps to `/home/kaoru/sage/backups`, keeps 14 days
 - **milkyway** terminates TLS and reverse-proxies `sage.kuyacarlo.dev` to
-  `http://100.112.14.246:5463` over NetBird in `/srv/caddy/Caddyfile`.
+  `http://100.112.14.246:5463` over NetBird in `/srv/caddy/Caddyfile`. Caddy
+  overwrites `X-Forwarded-For`/`X-Real-IP` with `{remote_host}` so app rate
+  limits key on the real client IP.
   DNS `sage.kuyacarlo.dev` already points at milkyway.
+
+## Hardening
+
+- Public write endpoint `POST /api/syllabi` is limited per client IP:
+  5 requests/minute and 20/hour (in-process sliding window in `sage/security.py`).
+- Request bodies over 256 KB are rejected with 413 before parsing.
+- Pydantic caps syllabus text at 200k chars, title at 200, filename at 255, hint at 200.
+- Security headers on every response: `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy`, `Strict-Transport-Security`.
+- Web port is bound to the mesh address only; public access goes through Caddy.
+- Postgres data lives in the `sage_db_data` volume; daily backup + verified restore.
+
+### Restore drill
+
+```sh
+latest=$(ls -1t /home/kaoru/sage/backups/sage-*.dump.gz | head -1)
+podman exec sage-db createdb -U sage sage_restore_check
+gzip -dc "$latest" | podman exec -i sage-db pg_restore -U sage -d sage_restore_check --no-owner
+podman exec sage-db psql -U sage -d sage_restore_check -tAc "select count(*) from courses;"
+podman exec sage-db dropdb -U sage sage_restore_check
+```
 
 ## Update deploy
 

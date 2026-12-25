@@ -17,6 +17,7 @@ from sage.config import settings  # noqa: E402
 from sage.database import db  # noqa: E402
 from sage.mcp.server import mcp as mcp_server  # noqa: E402
 from sage.routers import study  # noqa: E402
+from sage.security import install_security_middleware  # noqa: E402
 from sage.services.study import NotFoundError  # noqa: E402
 from sage.upstream.cmo import UpstreamError, UpstreamNotFound  # noqa: E402
 
@@ -40,6 +41,7 @@ app = FastAPI(
     lifespan=combine_lifespans(lifespan, mcp_app.lifespan),
 )
 
+install_security_middleware(app)
 app.include_router(study.router)
 app.mount("/mcp-server", mcp_app)
 
