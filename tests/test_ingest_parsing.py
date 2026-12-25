@@ -67,7 +67,6 @@ def test_parse_listing_html_rules():
     third = entries[2]
     assert third.title == "Curriculum Program Standards"
     assert third.category == "curriculum_program"
-    # The 2024 anchor is dropped because page_year is 2025.
     assert all("2024" not in e.cmo_reference for e in entries)
 
 

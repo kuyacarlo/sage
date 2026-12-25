@@ -1,10 +1,3 @@
-"""Fetch CHED CMO sources (listing page, index CSV/JSONL, single PDF) into cmo_documents.
-
-Parsers are pure (no network, no DB). ``prepare_source`` does the single
-network fetch for a source and ``ingest_prepared`` downloads/extracts/upserts
-each document.
-"""
-
 import csv
 import html as html_lib
 import io
@@ -111,7 +104,6 @@ def _normalize_cmo_no(value: str) -> str:
 
 
 def guess_category(title: str) -> str:
-    """Best-effort category guess, same keyword rules as refresh-data.mjs."""
     for pattern, category in CATEGORY_RULES:
         if pattern.search(title):
             return category
@@ -137,7 +129,6 @@ def classify_url(url: str) -> SourceKind:
 def parse_listing_html(
     html: str, base_url: str, page_year: str | int | None = None
 ) -> list[SourceEntry]:
-    """Parse CMO PDF anchors from a CHED year listing page."""
     entries: list[SourceEntry] = []
     for match in _ANCHOR_TAG_RE.finditer(html or ""):
         href = html_lib.unescape(match.group(1))
@@ -197,7 +188,6 @@ def _entry_from_index_row(row: dict[str, Any]) -> SourceEntry | None:
 
 
 def parse_index_csv(text: str) -> list[SourceEntry]:
-    """Parse a CHED CMO index CSV into entries."""
     entries: list[SourceEntry] = []
     reader = csv.DictReader(io.StringIO(text or ""))
     for row in reader:
@@ -208,7 +198,6 @@ def parse_index_csv(text: str) -> list[SourceEntry]:
 
 
 def parse_index_jsonl(text: str) -> list[SourceEntry]:
-    """Parse a CHED CMO index JSONL into entries."""
     entries: list[SourceEntry] = []
     for line in (text or "").splitlines():
         stripped = line.strip()
@@ -274,7 +263,6 @@ def _new_client() -> httpx.AsyncClient:
 
 
 async def prepare_source(url: str, client: httpx.AsyncClient | None = None) -> PreparedSource:
-    """Classify and fetch a source, returning parsed entries (and PDF bytes)."""
     kind = classify_url(url)
     owns_client = client is None
     if owns_client:
@@ -303,7 +291,6 @@ async def prepare_source(url: str, client: httpx.AsyncClient | None = None) -> P
 
 
 async def extract_pdf_text(pdf_bytes: bytes) -> str:
-    """Extract plain text from PDF bytes using the local parser."""
     pages = await process_pdf_locally(pdf_bytes)
     return "\n".join(pages).strip()
 
@@ -340,7 +327,6 @@ async def ingest_prepared(
     force: bool = False,
     client: httpx.AsyncClient | None = None,
 ) -> dict[str, Any]:
-    """Download, extract and upsert every entry in a prepared source."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         await ensure_cmo_documents_table(conn)
@@ -461,6 +447,5 @@ async def ingest_source(
     force: bool = False,
     client: httpx.AsyncClient | None = None,
 ) -> dict[str, Any]:
-    """Prepare and ingest a CHED CMO source URL."""
     prepared = await prepare_source(url, client=client)
     return await ingest_prepared(prepared, force=force, client=client)

@@ -1,10 +1,3 @@
-"""Single owner of the cmo_documents table: DDL, SQL, read and write.
-
-cmo_documents stores one row per CHED Memorandum Order with its extracted
-plain text. Other modules (corpus loader, URL ingest, HTTP/MCP read surface)
-go through this module so the schema and queries have one source of truth.
-"""
-
 import re
 from typing import Any
 
@@ -48,12 +41,10 @@ _YEAR_RE = re.compile(r"^\d{4}$")
 
 
 async def ensure_cmo_documents_table(conn) -> None:
-    """Create the cmo_documents table if it does not exist."""
     await conn.execute(CREATE_TABLE_SQL)
 
 
 async def fetch_document(conn, cmo_reference: str) -> dict[str, Any] | None:
-    """Fetch one document row (including full text) by reference."""
     row = await conn.fetchrow(
         f"SELECT {_SELECT_COLUMNS} FROM cmo_documents WHERE cmo_reference = $1",
         cmo_reference,
@@ -186,7 +177,6 @@ async def get_cmo(
 
 
 async def get_cmo_text(cmo_reference: str) -> str | None:
-    """Return the full extracted text for a document, or None when missing."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         doc = await fetch_document(conn, cmo_reference)
