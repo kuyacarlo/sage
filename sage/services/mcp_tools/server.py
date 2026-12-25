@@ -2,7 +2,9 @@
 
 from fastmcp import FastMCP
 
+from sage.services import cmo_documents
 from sage.services.agent import SAGE_SYSTEM_PROMPT
+from sage.services.ingest import cmo_sources
 from sage.services.mcp_tools import commons, sensor, tasks, workspace
 
 mcp = FastMCP("SAGE")
@@ -72,3 +74,43 @@ async def block_calendar_slot(workspace_id: str, date: str, label: str) -> dict:
 async def get_dismissed_blocks(workspace_id: str, week: str) -> dict:
     """Check if user dismissed a burnout block this week"""
     return await sensor.get_dismissed_blocks(workspace_id, week)
+
+
+@mcp.resource("cmo://{cmo_reference}")
+async def read_cmo_document(cmo_reference: str) -> str:
+    """Full extracted text of one CHED CMO document"""
+    text = await cmo_documents.get_cmo_text(cmo_reference)
+    if text is None:
+        raise ValueError(f"CMO document not found: {cmo_reference}")
+    return text
+
+
+@mcp.tool(annotations={"destructiveHint": False, "idempotentHint": True})
+async def ingest_source(url: str, force: bool = False) -> dict:
+    """Ingest CHED CMO documents from a year listing page, index CSV/JSONL, or PDF URL"""
+    return await cmo_sources.ingest_source(url, force=force)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True})
+async def search_cmo(
+    query: str,
+    year_min: int | None = None,
+    year_max: int | None = None,
+    category: str | None = None,
+) -> list[dict]:
+    """Search CHED CMO documents by text or metadata"""
+    return await cmo_documents.search_cmo(
+        query,
+        year_min=year_min,
+        year_max=year_max,
+        category=category,
+    )
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True})
+async def get_cmo(cmo_reference: str, offset: int = 0, limit_chars: int = 20000) -> dict:
+    """Fetch metadata and a text slice of one CHED CMO document"""
+    document = await cmo_documents.get_cmo(cmo_reference, offset=offset, limit_chars=limit_chars)
+    if document is None:
+        raise ValueError(f"CMO document not found: {cmo_reference}")
+    return document
