@@ -88,10 +88,21 @@ SAGE natively exposes its own macro-tools via a standard stdio FastMCP server.
   "mcpServers": {
     "sage": {
       "command": "uv",
-      "args": ["run", "fastmcp", "run", "sage/services/mcp_tools/server.py:mcp"]
+      "args": ["run", "fastmcp", "run", "sage/services/mcp_tools/server.py:mcp"],
+      "env": {
+        "PYTHONPATH": "."
+      }
     }
   }
 }
+```
+
+> **Note:** `PYTHONPATH=.` is required because `fastmcp run` loads `server.py`
+> directly by file path, which only puts that file's own directory on
+> `sys.path` — not the project root. Without it, the server fails immediately
+> with `ModuleNotFoundError: No module named 'sage'` since the file does
+> absolute imports like `from sage.services.agent import ...`. Make sure the
+> `command`/`args` are run with the repo root as the working directory.
 ```
 
 ### Required env vars
@@ -139,3 +150,7 @@ SAGE is currently in **v1.0 (Beta)**. Below are the known system behaviors and t
 **Built by:** kuya-carlo  — BS Computer Engineering student, Bulacan State University
 
 **Solo submission** — MLH Global Hack Week 2026
+
+## Local finalization note
+
+This isolated copy preserves the MLH Notion MCP submission for review/archive. Verified locally: Ruff lint and format checks pass. Live Notion OAuth, Supabase/Postgres, Vultr inference, and Google/GAFFA extraction require configured secrets and were not exercised in this closeout.
