@@ -786,15 +786,6 @@ svg {
   font-size: 0.75rem;
 }
 
-.sidebar-note {
-  margin-top: auto;
-  padding-top: 0.75rem;
-  border-top: thin solid var(--rule);
-  color: var(--slate);
-  font-size: 0.8125rem;
-  line-height: 1.5;
-}
-
 .workspace-main {
   flex: 1 1 auto;
   min-width: 0;
@@ -1057,10 +1048,6 @@ dialog::backdrop {
     flex: 0 0 auto;
     border-right: 0;
     border-bottom: thin solid var(--rule);
-  }
-
-  .sidebar-note {
-    margin-top: 0;
   }
 
   .workspace-main {
