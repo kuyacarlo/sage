@@ -12,12 +12,14 @@ Example: url=.../CMO-No.01-s2000.pdf, year=2000
 Corpus dir defaults to the local download tree and can be overridden with
 CHED_CMO_CORPUS_DIR.
 """
+
 import json
 import logging
 import os
 from typing import Any
 
 from sage.database import get_db_pool
+from sage.services.cmo_documents import UPSERT_SQL, ensure_cmo_documents_table
 from sage.services.etl.load_cmo_dataset import all_rows
 
 logger = logging.getLogger(__name__)
@@ -26,31 +28,6 @@ CORPUS_DIR = os.environ.get(
     "CHED_CMO_CORPUS_DIR",
     "/home/kaoru/Desktop/Data/cmo/ched-cmo-search/downloads",
 )
-
-UPSERT_SQL = """INSERT INTO cmo_documents (
-    cmo_reference, academic_year, title, category, url, text, text_chars, source
-) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ched_cmo_corpus')
-ON CONFLICT (cmo_reference) DO UPDATE SET
-    academic_year = EXCLUDED.academic_year,
-    title         = EXCLUDED.title,
-    category      = EXCLUDED.category,
-    url           = EXCLUDED.url,
-    text          = EXCLUDED.text,
-    text_chars    = EXCLUDED.text_chars,
-    updated_at    = now();"""
-
-CREATE_TABLE_SQL = """CREATE TABLE IF NOT EXISTS cmo_documents (
-    cmo_reference text PRIMARY KEY,
-    academic_year text,
-    title         text,
-    category      text,
-    url           text,
-    text          text,
-    text_chars    integer,
-    source        text NOT NULL DEFAULT 'ched_cmo_corpus',
-    created_at    timestamptz NOT NULL DEFAULT now(),
-    updated_at    timestamptz NOT NULL DEFAULT now()
-);"""
 
 
 def _row_year(row: dict[str, Any]) -> str:
@@ -123,11 +100,6 @@ def corpus_stats() -> dict[str, Any]:
     }
 
 
-async def ensure_cmo_documents_table(conn) -> None:
-    """Create the cmo_documents table if it does not exist."""
-    await conn.execute(CREATE_TABLE_SQL)
-
-
 async def load_corpus_into_db(batch_size: int = 50) -> dict[str, int]:
     """Upsert every index row (with its OCR text) into cmo_documents.
 
@@ -159,12 +131,11 @@ async def load_corpus_into_db(batch_size: int = 50) -> dict[str, int]:
                         doc["url"],
                         doc["text"],
                         len(doc["text"]),
+                        "ched_cmo_corpus",
                     )
                     inserted += 1
                 except Exception:
-                    logger.exception(
-                        "failed to upsert cmo_document %r", doc["cmo_reference"]
-                    )
+                    logger.exception("failed to upsert cmo_document %r", doc["cmo_reference"])
                     failed += 1
 
     return {"inserted": inserted, "failed": failed, "missing_text": missing_text}

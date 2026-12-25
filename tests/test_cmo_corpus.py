@@ -3,6 +3,7 @@
 No real dataset or database is required: a tmp corpus dir and a tmp CSV
 index are injected via monkeypatching.
 """
+
 import csv
 
 import pytest
@@ -52,9 +53,7 @@ def corpus_env(tmp_path, monkeypatch):
     corpus_dir = tmp_path / "downloads"
     (corpus_dir / "2000").mkdir(parents=True)
     (corpus_dir / "2001").mkdir(parents=True)
-    (corpus_dir / "2000" / "CMO-No.01-s2000.txt").write_text(
-        "first corpus text", encoding="utf-8"
-    )
+    (corpus_dir / "2000" / "CMO-No.01-s2000.txt").write_text("first corpus text", encoding="utf-8")
     (corpus_dir / "2001" / "CMO-No.02-s2001.txt").write_text(
         "second corpus text!!", encoding="utf-8"
     )
@@ -68,9 +67,7 @@ def corpus_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(cmo_corpus, "CORPUS_DIR", str(corpus_dir))
     monkeypatch.setattr(load_cmo_dataset, "CSV_PATH", str(csv_path))
-    monkeypatch.setattr(
-        load_cmo_dataset, "JSONL_PATH", str(tmp_path / "nonexistent.jsonl")
-    )
+    monkeypatch.setattr(load_cmo_dataset, "JSONL_PATH", str(tmp_path / "nonexistent.jsonl"))
     return corpus_dir
 
 
@@ -111,9 +108,7 @@ def test_corpus_stats(corpus_env):
     assert stats["total_rows"] == 3
     assert stats["with_text"] == 2
     assert stats["missing_text"] == 1
-    assert stats["total_chars"] == len("first corpus text") + len(
-        "second corpus text!!"
-    )
+    assert stats["total_chars"] == len("first corpus text") + len("second corpus text!!")
     assert stats["years"] == {"2000": 1, "2001": 1, "2002": 1}
 
 
@@ -166,9 +161,11 @@ async def test_load_corpus_into_db_upserts(corpus_env, monkeypatch):
     assert len(upserts) == 3
     for sql, args in upserts:
         assert "ON CONFLICT (cmo_reference) DO UPDATE" in sql
-        # $1..$7 args: cmo_reference, academic_year, title, category, url, text, text_chars
-        assert len(args) == 7
+        # $1..$8 args: cmo_reference, academic_year, title, category, url, text,
+        # text_chars, source
+        assert len(args) == 8
         assert args[6] == len(args[5])
+        assert args[7] == "ched_cmo_corpus"
 
     by_ref = {args[0]: args for _, args in upserts}
     first = by_ref["CMO No. 01, Series of 2000"]

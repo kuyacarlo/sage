@@ -18,12 +18,13 @@ from fastmcp.utilities.lifespan import combine_lifespans
 
 from sage.config import settings
 from sage.database import db
+from sage.services.cmo_documents import ensure_cmo_documents_table
 from sage.services.mcp_tools.server import mcp as mcp_server
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
 # Router imports
-from sage.routers import admin, commons, notion_auth
+from sage.routers import admin, commons, notion_auth, sources
 from sage.routers import mcp as mcp_router
 
 
@@ -51,6 +52,7 @@ async def lifespan(app: Any):
                     expires_at TIMESTAMP WITH TIME ZONE NOT NULL
                 )
             """)
+            await ensure_cmo_documents_table(conn)
         logger.info("SAGE is ready")
     except Exception as e:
         logger.error(f"Failed to connect to database: {e}")
@@ -95,6 +97,7 @@ app.include_router(mcp_router.router)
 app.include_router(commons.router)
 app.include_router(admin.router)
 app.include_router(notion_auth.router)
+app.include_router(sources.router)
 
 
 @app.get("/health")
