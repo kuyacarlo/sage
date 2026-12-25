@@ -578,13 +578,13 @@ svg {
 
 /* Workspace */
 .workspace-header .header-row {
-  align-items: flex-end;
+  align-items: center;
 }
 
 .program-search {
   position: relative;
   flex: 1 1 22rem;
-  max-width: 34rem;
+  max-width: 38rem;
   min-width: 0;
 }
 
