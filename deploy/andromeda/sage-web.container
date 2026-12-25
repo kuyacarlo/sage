@@ -1,0 +1,24 @@
+[Unit]
+Description=SAGE web application
+After=network-online.target sage-db.service
+Wants=network-online.target sage-db.service
+Requires=sage-db.service
+
+[Container]
+ContainerName=sage-web
+Image=localhost/sage:latest
+EnvironmentFile=/home/kaoru/sage/sage.env
+PublishPort=5463:5463
+Network=sage
+HealthCmd=python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5463/health')"
+HealthInterval=30s
+HealthRetries=3
+HealthStartPeriod=20s
+HealthTimeout=10s
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

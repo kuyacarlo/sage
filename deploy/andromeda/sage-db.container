@@ -1,0 +1,23 @@
+[Unit]
+Description=SAGE Postgres database
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+ContainerName=sage-db
+Image=docker.io/library/postgres:17-alpine
+EnvironmentFile=/home/kaoru/sage/sage.env
+Volume=sage_db_data:/var/lib/postgresql/data
+Network=sage
+HealthCmd=pg_isready -U sage -d sage
+HealthInterval=15s
+HealthRetries=5
+HealthStartPeriod=20s
+HealthTimeout=5s
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target

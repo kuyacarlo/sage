@@ -12,9 +12,10 @@ RUN pip install uv
 COPY pyproject.toml uv.lock ./
 COPY ./sage ./sage
 
-# Install dependencies strictly from lockfile
+# Install dependencies strictly from lockfile (production dependencies only)
 RUN uv sync --no-dev --no-cache
 
 EXPOSE $PORT
 
-CMD uv run uvicorn sage.main:app --host $HOST --port $PORT --proxy-headers
+# Run the installed binary directly so `uv run` cannot re-sync dev groups at startup.
+CMD ["/app/.venv/bin/uvicorn", "sage.main:app", "--host", "0.0.0.0", "--port", "5463", "--proxy-headers"]

@@ -1,5 +1,7 @@
 # SAGE — study layer over CHED CMO data
 
+Live: <https://sage.kuyacarlo.dev> (`/` landing, `/workspace` study workspace).
+
 SAGE is a **downstream study layer**. It does not own the CHED CMO corpus. A
 separate upstream service (`ched-cmo-search` / kurso,
 `https://kurso.kuyacarlo.dev`) owns the documents, OCR, full-text search, and
