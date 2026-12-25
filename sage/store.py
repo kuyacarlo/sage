@@ -9,6 +9,7 @@ import asyncpg
 
 from sage.database import get_db_pool
 from sage.models.study import (
+    CmoDocument,
     Course,
     ExtractedCourse,
     ExtractedTopic,
@@ -431,3 +432,143 @@ async def get_study_brief(course_id: UUID | str) -> StudyBrief | None:
     data = dict(row)
     data["references"] = [_json(r) for r in _json(data.pop("refs")) or []]
     return StudyBrief(**data)
+
+
+async def cache_upstream_document(
+    *,
+    id: str,
+    cmo_reference: str,
+    title: str,
+    year: int | None,
+    category: str | None,
+    source_url: str | None,
+    document_url: str | None,
+    markdown: str | None = None,
+) -> None:
+    """Upsert one upstream kurso document into the local read-through cache."""
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        await conn.execute(
+            """
+            INSERT INTO upstream_documents (
+                id, cmo_reference, title, year, category, source_url, document_url, markdown
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            ON CONFLICT (id) DO UPDATE SET
+                cmo_reference = EXCLUDED.cmo_reference,
+                title = EXCLUDED.title,
+                year = EXCLUDED.year,
+                category = EXCLUDED.category,
+                source_url = COALESCE(EXCLUDED.source_url, upstream_documents.source_url),
+                document_url = COALESCE(EXCLUDED.document_url, upstream_documents.document_url),
+                markdown = CASE
+                    WHEN EXCLUDED.markdown IS NOT NULL AND EXCLUDED.markdown <> ''
+                    THEN EXCLUDED.markdown
+                    ELSE upstream_documents.markdown
+                END,
+                fetched_at = now()
+            """,
+            id,
+            cmo_reference,
+            title,
+            year,
+            category,
+            source_url,
+            document_url,
+            markdown,
+        )
+
+
+async def get_cached_document(id_or_reference: str) -> CmoDocument | None:
+    """Look up a cached upstream document by kurso id or CMO reference."""
+    value = (id_or_reference or "").strip()
+    if not value:
+        return None
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        row = await conn.fetchrow(
+            """
+            SELECT id, cmo_reference, title, year, category, source_url, document_url, markdown
+            FROM upstream_documents
+            WHERE id = $1 OR lower(cmo_reference) = lower($1)
+            ORDER BY CASE WHEN id = $1 THEN 0 ELSE 1 END
+            LIMIT 1
+            """,
+            value,
+        )
+    if row is None:
+        return None
+    markdown = row["markdown"] or ""
+    return CmoDocument(
+        id=row["id"],
+        cmo_reference=row["cmo_reference"],
+        title=row["title"],
+        year=row["year"],
+        category=row["category"],
+        source_url=row["source_url"],
+        markdown=markdown,
+        text_length=len(markdown) if markdown else None,
+    )
+
+
+async def list_cached_programs(query: str | None, limit: int = 20) -> list[dict[str, Any]]:
+    """Fallback program list from cached curriculum_program documents."""
+    q = (query or "").strip()
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        if q:
+            rows = await conn.fetch(
+                """
+                SELECT id, cmo_reference, title, year, category, source_url, document_url
+                FROM upstream_documents
+                WHERE category = 'curriculum_program'
+                  AND (title ILIKE $1 OR cmo_reference ILIKE $1)
+                ORDER BY year DESC NULLS LAST, cmo_reference
+                LIMIT $2
+                """,
+                f"%{q}%",
+                limit,
+            )
+        else:
+            rows = await conn.fetch(
+                """
+                SELECT id, cmo_reference, title, year, category, source_url, document_url
+                FROM upstream_documents
+                WHERE category = 'curriculum_program'
+                ORDER BY year DESC NULLS LAST, cmo_reference
+                LIMIT $1
+                """,
+                limit,
+            )
+    return [dict(row) for row in rows]
+
+
+async def search_cached_documents(
+    query: str,
+    *,
+    year: int | None = None,
+    category: str | None = None,
+    limit: int = 10,
+) -> list[dict[str, Any]]:
+    """Fallback search over cached documents when kurso is unavailable."""
+    q = f"%{query.strip()}%"
+    clauses = ["(title ILIKE $1 OR cmo_reference ILIKE $1 OR coalesce(markdown, '') ILIKE $1)"]
+    params: list[Any] = [q]
+    if year is not None:
+        params.append(year)
+        clauses.append(f"year = ${len(params)}")
+    if category:
+        params.append(category)
+        clauses.append(f"category = ${len(params)}")
+    params.append(limit)
+    sql = f"""
+        SELECT id, cmo_reference, title, year, category, source_url, document_url,
+               substring(coalesce(markdown, '') from 1 for 300) AS snippet
+        FROM upstream_documents
+        WHERE {" AND ".join(clauses)}
+        ORDER BY year DESC NULLS LAST, cmo_reference
+        LIMIT ${len(params)}
+    """
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(sql, *params)
+    return [dict(row) for row in rows]

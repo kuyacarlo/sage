@@ -57,6 +57,22 @@ curl -fsS https://sage.kuyacarlo.dev/health
 The database migration (`001_init.sql`) runs automatically on app startup via
 `sage/database.py`; data survives rebuilds in the `sage_db_data` volume.
 
+## Upstream cache snapshot
+
+SAGE keeps a read-through cache of kurso documents in Postgres
+(`upstream_documents`). Production is seeded from a kurso snapshot (969 docs)
+so programs, search, CMO reads, and course extraction keep working if kurso is
+down. Seed/refresh it with:
+
+```sh
+# snapshot dir: cmo_index.jsonl + downloads/<year>/*.md
+podman run --rm --network sage --env-file /home/kaoru/sage/sage.env \
+  -v /home/kaoru/sage/snapshot:/snapshot:Z localhost/sage:latest \
+  python /app/scripts/cache_kurso_snapshot.py /snapshot
+```
+
+The cache is also included in the daily Postgres backup.
+
 ## Caddy
 
 The explicit `sage.kuyacarlo.dev` block is in `deploy/milkyway/caddy.sage.snippet`.

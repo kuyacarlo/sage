@@ -11,6 +11,7 @@ RUN pip install uv
 
 COPY pyproject.toml uv.lock ./
 COPY ./sage ./sage
+COPY ./scripts ./scripts
 
 # Install dependencies strictly from lockfile (production dependencies only)
 RUN uv sync --no-dev --no-cache

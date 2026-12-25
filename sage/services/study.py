@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -21,10 +22,12 @@ from sage.models.study import (
     SyllabusCreate,
     Topic,
 )
-from sage.upstream.cmo import CmoClient, UpstreamError, UpstreamNotFound
+from sage.upstream.cmo import CmoClient, UpstreamError
 
 EXTRACTOR_VERSION = "courses-v2"
 BRIEF_VERSION = "brief-v2"
+
+logger = logging.getLogger("sage.study")
 
 
 class NotFoundError(Exception):
@@ -44,9 +47,57 @@ def _hash_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _document_url(document_id: str) -> str:
+    base = (settings.kurso_api_base_url or "").rstrip("/")
+    return f"{base}/api/v1/documents/{document_id}"
+
+
+async def _cache_document(document: CmoDocument) -> None:
+    try:
+        await store.cache_upstream_document(
+            id=document.id,
+            cmo_reference=document.cmo_reference,
+            title=document.title,
+            year=document.year,
+            category=document.category,
+            source_url=document.source_url,
+            document_url=_document_url(document.id),
+            markdown=document.markdown,
+        )
+    except Exception as exc:  # cache writes must never break a live request
+        logger.warning("could not cache upstream document %s: %s", document.id, exc)
+
+
+async def _cache_items(items: list[dict[str, Any]]) -> None:
+    for item in items:
+        if not item.get("id"):
+            continue
+        try:
+            await store.cache_upstream_document(
+                id=str(item["id"]),
+                cmo_reference=str(item.get("cmo_reference") or ""),
+                title=str(item.get("title") or ""),
+                year=item.get("year"),
+                category=item.get("category"),
+                source_url=item.get("source_url"),
+                document_url=item.get("document_url") or _document_url(str(item["id"])),
+                markdown=None,
+            )
+        except Exception as exc:
+            logger.warning("could not cache upstream item %s: %s", item.get("id"), exc)
+
+
 async def get_cmo(id_or_reference: str, client: CmoClient | None = None) -> CmoDocument:
-    async with _client(client) as cmo:
-        return await cmo.resolve(id_or_reference)
+    try:
+        async with _client(client) as cmo:
+            document = await cmo.resolve(id_or_reference)
+        await _cache_document(document)
+        return document
+    except UpstreamError:
+        cached = await store.get_cached_document(id_or_reference)
+        if cached is not None:
+            return cached
+        raise
 
 
 async def search_cmo(
@@ -57,9 +108,17 @@ async def search_cmo(
     limit: int = 10,
     client: CmoClient | None = None,
 ) -> list[dict[str, Any]]:
-    async with _client(client) as cmo:
-        items = await cmo.search(query, year=year, category=category, limit=limit)
-    return [item.model_dump(mode="json") for item in items]
+    try:
+        async with _client(client) as cmo:
+            items = await cmo.search(query, year=year, category=category, limit=limit)
+        out = [item.model_dump(mode="json") for item in items]
+        for item in out:
+            item["document_url"] = _document_url(item["id"])
+        await _cache_items(out)
+        return out
+    except UpstreamError:
+        logger.warning("kurso unavailable for search; using cached documents")
+        return await store.search_cached_documents(query, year=year, category=category, limit=limit)
 
 
 async def list_programs(
@@ -70,19 +129,25 @@ async def list_programs(
 ) -> list[dict[str, Any]]:
     """List/search upstream CHED curriculum-program CMOs for the program picker."""
     q = (query or "").strip()
-    async with _client(client) as cmo:
-        if q:
-            items = await cmo.search(q, category="curriculum_program", limit=max(1, min(limit, 10)))
-        else:
-            docs = await cmo.list_documents(category="curriculum_program", limit=100)
-            items = docs[: max(1, min(limit, 100))]
-    base = (settings.kurso_api_base_url or "").rstrip("/")
-    out: list[dict[str, Any]] = []
-    for item in items:
-        data = item.model_dump(mode="json")
-        data["document_url"] = f"{base}/api/v1/documents/{item.id}"
-        out.append(data)
-    return out
+    try:
+        async with _client(client) as cmo:
+            if q:
+                items = await cmo.search(
+                    q, category="curriculum_program", limit=max(1, min(limit, 10))
+                )
+            else:
+                docs = await cmo.list_documents(category="curriculum_program", limit=100)
+                items = docs[: max(1, min(limit, 100))]
+        out: list[dict[str, Any]] = []
+        for item in items:
+            data = item.model_dump(mode="json")
+            data["document_url"] = _document_url(item.id)
+            out.append(data)
+        await _cache_items(out)
+        return out
+    except UpstreamError:
+        logger.warning("kurso unavailable for programs; using cached documents")
+        return await store.list_cached_programs(q, limit)
 
 
 async def get_courses(
@@ -91,9 +156,17 @@ async def get_courses(
     refresh: bool = False,
     client: CmoClient | None = None,
 ) -> dict[str, Any]:
-    """Resolve a CMO upstream, extract its courses, and persist them with provenance."""
-    async with _client(client) as cmo:
-        document = await cmo.resolve(id_or_reference)
+    """Resolve a CMO upstream (or from cache), extract its courses, and persist them."""
+    try:
+        async with _client(client) as cmo:
+            document = await cmo.resolve(id_or_reference)
+        await _cache_document(document)
+    except UpstreamError:
+        cached = await store.get_cached_document(id_or_reference)
+        if cached is None:
+            raise
+        logger.warning("kurso unavailable; using cached document for %s", id_or_reference)
+        document = cached
 
     existing = await store.list_courses_for_cmo(document.cmo_reference)
     if existing and not refresh:
@@ -294,8 +367,13 @@ async def _build_references(
                 document = await cmo.resolve(
                     course.upstream_document_id or course.cmo_reference or ""
                 )
-        except (UpstreamError, UpstreamNotFound, Exception):  # noqa: B014 - references are best-effort
-            document = None
+        except Exception:  # references are best-effort; fall back to cached metadata
+            try:
+                document = await store.get_cached_document(
+                    course.upstream_document_id or course.cmo_reference or ""
+                )
+            except Exception:
+                document = None
 
     if document is not None:
         refs.append(

@@ -68,6 +68,7 @@ Tables from `sage/migrations/001_init.sql`. Models in `sage/models/study.py`.
 | `topics` | `id`, `course_id` (FK cascade), `syllabus_id` (FK set null), `topic_order`, `topic_name`, `competency`, `summary`, `study_prompt`, `source`, `evidence` | `replace_topics` swaps one `(course, source[, syllabus])` slice atomically |
 | `study_briefs` | `course_id` (PK, FK cascade), `overview`, `refs jsonb`, `starter_prompt`, `source_hash`, `updated_at` | One brief per course; upsert on `course_id` |
 | `extraction_runs` | `id`, `kind`, `input_hash`, `extractor`, `status`, `diagnostics jsonb` | Audit trail for every extraction attempt |
+| `upstream_documents` | `id`, `cmo_reference`, `title`, `year`, `category`, `source_url`, `document_url`, `markdown`, `fetched_at` | Read-through cache of upstream kurso documents for outage resilience |
 
 `upstream_document_id` holds the kurso document `id` (UUID string). `refs` is a
 list of `Reference {label, url, kind}`; `kind` defaults to `upstream`.
@@ -129,7 +130,7 @@ fulltext when markdown is absent). MCP is mounted at `/mcp-server`.
 | `sage/main.py` | ASGI entrypoint (`sage.main:app`); DB connect on startup, MCP mounted at `/mcp-server`, static UI at `/` and `/workspace` | Implemented |
 | `sage/static/` | Landing page, program-first study workspace, Oxford Academe CSS tokens, JS wiring | Implemented, Playwright/axe proven |
 | `sage/security.py` | Sliding-window upload rate limiter, body-size guard, security headers | Implemented |
-| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 29 tests passing |
+| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 33 tests passing |
 
 ### Extraction limits (known)
 
