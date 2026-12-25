@@ -1,20 +1,17 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ur_secure_password # Use a real one here!
-      POSTGRES_DB: sage_db
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sage
     volumes:
       - postgres_data:/var/lib/postgresql/data
   web:
-    image: ghcr.io/kuya-carlo/sage-mcp:latest
+    build: .
     environment:
-      - DB_URL=postgresql://postgres:ur_secure_password@db:5432/sage_db?prepared_statement_cache_size=0
-      - NOTION_CLIENT_ID=notion_client_id
-      - NOTION_CLIENT_SECRET=notion_client_secret
-      - NOTION_REDIRECT_URI=notion_redirect_uri
-      - FERNET_KEY=fernet_key
+      - DB_URL=postgresql://postgres:postgres@db:5432/sage
+      - KURSO_API_BASE_URL=https://kurso.kuyacarlo.dev
     ports:
       - "5463:5463"
     depends_on:

@@ -9,9 +9,16 @@ wheels/
 # Virtual environments
 .venv
 
-# Environmental Variables
+# Test / tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Environmental variables
 .env
+
+# Coordination / agent worktrees (sibling dirs preferred, but never commit)
+.coordination/
+.worktrees/
 
 # Sample files
 *.pdf
-*.sql

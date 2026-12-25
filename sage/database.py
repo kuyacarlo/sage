@@ -1,39 +1,62 @@
-from contextlib import asynccontextmanager
+from __future__ import annotations
+
+import logging
+from pathlib import Path
 
 import asyncpg
 
+from sage.config import settings
 
-@asynccontextmanager
-async def get_db():
-    pool = await get_db_pool()
-    async with pool.acquire() as connection:
-        yield connection
+logger = logging.getLogger("database")
+
+MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 
 
 class Database:
-    def __init__(self):
-        # We can maintain both an asyncpg pool and a supabase client if needed
-        # depending on if the user prefers raw SQL vs supabase py API.
-        # The prompt asked for "Supabase async connection" and specified asyncpg.
-        # We also have the 'supabase-py' dependency. We'll set up both if appropriate.
+    def __init__(self) -> None:
         self.pool: asyncpg.Pool | None = None
 
-    async def connect(self, dsn: str):
-        self.pool = await asyncpg.create_pool(
-            dsn=dsn,
-            min_size=1,
-            max_size=10,  # Increased from 5 to avoid exhaustion
-        )
+    async def connect(self, url: str | None = None) -> None:
+        dsn = url or settings.db_url
+        self.pool = await asyncpg.create_pool(dsn=dsn, min_size=1, max_size=10)
+        await self.run_migrations()
+        logger.info("SAGE database ready")
 
-    async def disconnect(self):
-        if self.pool:
+    async def disconnect(self) -> None:
+        if self.pool is not None:
             await self.pool.close()
+            self.pool = None
+
+    async def run_migrations(self) -> None:
+        if self.pool is None:
+            raise RuntimeError("Database pool is not initialized")
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS schema_migrations (
+                    version text PRIMARY KEY,
+                    applied_at timestamptz NOT NULL DEFAULT now()
+                )
+                """
+            )
+            applied = {
+                row["version"] for row in await conn.fetch("SELECT version FROM schema_migrations")
+            }
+            for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                if path.name in applied:
+                    continue
+                async with conn.transaction():
+                    await conn.execute(path.read_text(encoding="utf-8"))
+                    await conn.execute(
+                        "INSERT INTO schema_migrations (version) VALUES ($1)", path.name
+                    )
+                logger.info("Applied migration %s", path.name)
 
 
 db = Database()
 
 
 async def get_db_pool() -> asyncpg.Pool:
-    if not db.pool:
-        raise Exception("Database connection pool is not initialized")
+    if db.pool is None:
+        raise RuntimeError("Database pool is not initialized")
     return db.pool
