@@ -1,5 +1,5 @@
 [project]
-name = "notion-mcp"
+name = "sage"
 version = "0.1.0"
 description = "Student Agent for Guided Education API"
 readme = "README.md"

@@ -68,8 +68,8 @@ docker compose up -d
 ### Bare Metal
 ```bash
 # Clone
-git clone https://github.com/kuya-carlo/sage-mcp
-cd sage-mcp
+git clone ssh://git@forge.kuyacarlo.dev:2222/kuyacarlo/sage.git
+cd sage
 
 # Copy env
 cp .env.example .env
@@ -103,7 +103,6 @@ SAGE natively exposes its own macro-tools via a standard stdio FastMCP server.
 > with `ModuleNotFoundError: No module named 'sage'` since the file does
 > absolute imports like `from sage.services.agent import ...`. Make sure the
 > `command`/`args` are run with the repo root as the working directory.
-```
 
 ### Required env vars
 
@@ -151,6 +150,6 @@ SAGE is currently in **v1.0 (Beta)**. Below are the known system behaviors and t
 
 **Solo submission** — MLH Global Hack Week 2026
 
-## Local finalization note
+## Archive provenance
 
-This isolated copy preserves the MLH Notion MCP submission for review/archive. Verified locally: Ruff lint and format checks pass. Live Notion OAuth, Supabase/Postgres, Vultr inference, and Google/GAFFA extraction require configured secrets and were not exercised in this closeout.
+The original MLH Global Hack Week 2026 submission snapshot is archived at [kuyacarlo/sage-mcp](https://github.com/kuyacarlo/sage-mcp). The canonical active repository is [kuyacarlo/sage](https://forge.kuyacarlo.dev/kuyacarlo/sage).
