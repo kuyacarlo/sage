@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAGE — Study a CHED course</title>
+  <meta name="description" content="Pick a CHED Memorandum Order or use your own class syllabus to get topics, source references, and a starter prompt.">
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --ink: #14202b;
+      --muted: #425466;
+      --line: #c4cfda;
+      --line-strong: #7d8d9d;
+      --accent: #0b5c4b;
+      --accent-strong: #08483a;
+      --accent-ink: #ffffff;
+      --hover: #eaf0f5;
+      --error: #8a1c1c;
+      --radius: 0.625rem;
+      --panel-radius: 0.75rem;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { font-size: 100%; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "IBM Plex Sans", "Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 1.5rem;
+      line-height: 1.5;
+    }
+
+    button, input, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      font-size: 2.25rem;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      text-wrap: balance;
+    }
+
+    h2 {
+      font-size: 1.875rem;
+      line-height: 1.25;
+      text-wrap: balance;
+    }
+
+    h3 {
+      font-size: 1.5rem;
+      line-height: 1.35;
+      text-wrap: balance;
+    }
+
+    a {
+      color: var(--accent);
+      text-underline-offset: 0.16em;
+    }
+
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible {
+      outline: 0.1875rem solid var(--accent);
+      outline-offset: 0.125rem;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 76rem;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem 2.5rem;
+      flex: 1;
+    }
+
+    .app-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding-block: 0.75rem;
+      border-bottom: 0.0625rem solid var(--line);
+    }
+
+    .brand {
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      min-height: 2.75rem;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .account-wrap { position: relative; }
+
+    .account-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.875rem;
+      background: var(--surface);
+      border: 0.0625rem solid var(--line-strong);
+      border-radius: var(--radius);
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .account-name { font-weight: 600; }
+
+    .account-sub {
+      display: block;
+      color: var(--muted);
+      font-size: 1.5rem;
+      line-height: 1.25;
+    }
+
+    .menu {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: calc(100% + 0.5rem);
+      z-index: 10;
+      min-width: 14rem;
+      max-width: calc(100vw - 2.5rem);
+      background: var(--surface);
+      border: 0.0625rem solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 0.375rem;
+    }
+
+    .menu.open { display: block; }
+
+    .menu button {
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.5rem 0.75rem;
+      background: transparent;
+      border: 0;
+      border-radius: 0.375rem;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .menu button:hover { background: var(--hover); }
+
+    .view { display: none; padding-top: 1.75rem; }
+
+    .view.active { display: block; }
+
+    .page-intro {
+      display: grid;
+      gap: 0.75rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .lede {
+      max-width: 68ch;
+      color: var(--muted);
+    }
+
+    .start-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 0.0625rem solid var(--line);
+      border-radius: var(--panel-radius);
+      padding: 1.25rem;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .field-label {
+      font-weight: 600;
+      display: block;
+    }
+
+    .hint {
+      color: var(--muted);
+      max-width: 64ch;
+    }
+
+    .input,
+    .textarea {
+      width: 100%;
+      max-width: 100%;
+      min-height: 2.75rem;
+      padding: 0.55rem 0.75rem;
+      background: var(--surface);
+      border: 0.0625rem solid var(--line-strong);
+      border-radius: var(--radius);
+    }
+
+    .textarea {
+      resize: vertical;
+      line-height: 1.4;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 2.75rem;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius);
+      border: 0.0625rem solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .btn:hover { background: var(--hover); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn-primary:hover { background: var(--accent-strong); }
+
+    .btn-secondary { background: var(--surface); }
+
+    .rows {
+      list-style: none;
+      margin: 0.25rem 0 0;
+      padding: 0;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .row-btn {
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.75rem 0.25rem;
+      background: transparent;
+      border: 0;
+      border-top: 0.0625rem solid var(--line);
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1rem;
+      flex-wrap: wrap;
+      cursor: pointer;
+    }
+
+    .row-btn:hover { background: var(--hover); }
+
+    .row-title {
+      font-weight: 600;
+      overflow-wrap: anywhere;
+      flex: 1 1 18ch;
+    }
+
+    .row-meta {
+      display: block;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .row-action {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .empty {
+      padding: 0.75rem 0.25rem;
+      border-top: 0.0625rem solid var(--line);
+      color: var(--muted);
+    }
+
+    .error { color: var(--error); }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      color: var(--ink);
+      margin-bottom: 0.75rem;
+    }
+
+    .meta-line {
+      color: var(--muted);
+      margin-top: 0.5rem;
+      overflow-wrap: anywhere;
+    }
+
+    .section-gap { margin-top: 1.75rem; }
+
+    .course-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-top: 1.75rem;
+    }
+
+    .source-line {
+      color: var(--muted);
+      max-width: 70ch;
+      margin-top: 0.75rem;
+      overflow-wrap: anywhere;
+    }
+
+    .topics {
+      list-style: none;
+      margin: 0.75rem 0 0;
+      padding: 0;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .topics li {
+      border-top: 0.0625rem solid var(--line);
+      padding-top: 0.75rem;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .topic-prompt {
+      color: var(--muted);
+      max-width: 70ch;
+    }
+
+    .brief-section {
+      margin-top: 2rem;
+      border-top: 0.0625rem solid var(--line);
+      padding-top: 1.5rem;
+      display: grid;
+      gap: 0.75rem;
+    }
+
+    .prose { max-width: 70ch; }
+
+    .refs {
+      margin: 0;
+      padding-left: 1.5rem;
+      display: grid;
+      gap: 0.35rem;
+      max-width: 70ch;
+    }
+
+    .refs li { overflow-wrap: anywhere; }
+
+    .prompt-box {
+      border: 0.0625rem solid var(--line-strong);
+      border-radius: var(--radius);
+      padding: 0.875rem 1rem;
+      background: var(--surface);
+    }
+
+    .prompt-text {
+      max-width: 70ch;
+      overflow-wrap: anywhere;
+    }
+
+    .prompt-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.5rem;
+    }
+
+    .copy-btn { min-width: 11.5rem; }
+
+    .site-foot {
+      border-top: 0.0625rem solid var(--line);
+      padding: 1rem 1.25rem 1.5rem;
+      color: var(--muted);
+    }
+
+    .site-foot-inner {
+      max-width: 76rem;
+      margin: 0 auto;
+      display: grid;
+      gap: 0.25rem;
+    }
+
+    .site-foot a { color: var(--ink); }
+
+    .dialog {
+      width: min(92vw, 46rem);
+      max-height: 90vh;
+      overflow: auto;
+      border: 0.0625rem solid var(--line-strong);
+      border-radius: var(--panel-radius);
+      padding: 1.25rem;
+      background: var(--surface);
+      color: var(--ink);
+    }
+
+    .dialog::backdrop { background: rgba(20, 32, 43, 0.5); }
+
+    .dialog-form { display: grid; gap: 0.75rem; }
+
+    .dialog-actions {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin-top: 0.5rem;
+    }
+
+    @media (min-width: 64rem) {
+      .start-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell">
+    <div class="app-head">
+      <a class="brand" href="#start" data-go="start">SAGE</a>
+      <div class="account-wrap">
+        <button id="account-btn" class="account-btn" type="button" aria-haspopup="menu" aria-expanded="false">
+          <span>
+            <span class="account-name">Karlo</span>
+            <span class="account-sub">Layout review</span>
+          </span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div id="account-menu" class="menu" role="menu" aria-label="Account">
+          <button type="button" role="menuitem" id="restart-demo">Restart demo</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section id="view-start" class="view active" aria-labelledby="start-title">
+      <div class="page-intro">
+        <h1 id="start-title">Study a CHED course</h1>
+        <p class="lede">Pick a CHED Memorandum Order or use your own class syllabus to get topics, source references, and a starter prompt.</p>
+      </div>
+
+      <div class="start-grid">
+        <section class="panel" aria-labelledby="cmo-start-title">
+          <h2 id="cmo-start-title">Start from a CHED CMO</h2>
+          <div>
+            <label class="field-label" for="cmo-search">Search by CMO number or title</label>
+            <input id="cmo-search" class="input" type="search" autocomplete="off">
+          </div>
+          <ul id="cmo-list" class="rows" aria-live="polite"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="syllabus-start-title">
+          <h2 id="syllabus-start-title">Start from your syllabus</h2>
+          <p class="hint">Paste a class syllabus. Course code and title lines are read; headings, week lines, and numbered outlines become topics.</p>
+          <div>
+            <label class="field-label" for="syllabus-text">Syllabus text</label>
+            <textarea id="syllabus-text" class="textarea" rows="10"># CS 102 — Data Structures and Algorithms
+Course Code: CS 102
+Course Title: Data Structures and Algorithms
+
+## Course Outline
+### Arrays and Lists
+- Arrays and indexing
+- Linked lists
+### Trees
+- Binary trees
+- Heaps and priority queues
+
+## Week 9 — Graphs
+- BFS and DFS</textarea>
+          </div>
+          <p id="syllabus-error" class="error" hidden>Enter a course title or at least one topic line.</p>
+          <div>
+            <button id="use-syllabus" class="btn btn-primary" type="button">Use this syllabus</button>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-cmo" class="view" aria-labelledby="cmo-view-title">
+      <a href="#start" class="back-link" data-go="start">All CMOs</a>
+      <h1 id="cmo-view-title"></h1>
+      <p id="cmo-meta" class="meta-line"></p>
+      <h2 class="section-gap">Courses</h2>
+      <p id="courses-count" class="meta-line"></p>
+      <ul id="course-list" class="rows"></ul>
+    </section>
+
+    <section id="view-course" class="view" aria-labelledby="course-title">
+      <a href="#start" id="course-back" class="back-link" data-go="start">Back to courses</a>
+      <div class="course-head">
+        <div>
+          <h1 id="course-title"></h1>
+          <p id="course-meta" class="meta-line"></p>
+        </div>
+      </div>
+      <p id="course-evidence" class="source-line" hidden></p>
+
+      <div class="section-head">
+        <h2>Topics</h2>
+        <button id="add-syllabus" class="btn btn-secondary" type="button">Add syllabus</button>
+      </div>
+      <p id="topics-source" class="meta-line"></p>
+      <ol id="topic-list" class="topics"></ol>
+
+      <section class="brief-section" aria-labelledby="brief-title">
+        <h2 id="brief-title">Study brief</h2>
+        <p id="brief-overview" class="prose"></p>
+
+        <h3>References</h3>
+        <ul id="reference-list" class="refs"></ul>
+
+        <h3>Starter prompt</h3>
+        <div class="prompt-box">
+          <p id="starter-prompt" class="prompt-text"></p>
+        </div>
+        <div class="prompt-actions">
+          <button id="copy-prompt" class="btn btn-primary copy-btn" type="button">Copy prompt</button>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-foot">
+    <div class="site-foot-inner">
+      <p>Three sample CMO records from <a href="https://kurso.kuyacarlo.dev" target="_blank" rel="noopener">kurso</a>. Official documents at <a href="https://legacy.ched.gov.ph" target="_blank" rel="noopener">legacy.ched.gov.ph</a>.</p>
+    </div>
+  </footer>
+
+  <dialog id="syllabus-dialog" class="dialog" aria-labelledby="dialog-title">
+    <form id="syllabus-form" class="dialog-form">
+      <h2 id="dialog-title">Add a class syllabus</h2>
+      <div>
+        <label class="field-label" for="dialog-code">Course code</label>
+        <input id="dialog-code" class="input" type="text" value="CS 102">
+      </div>
+      <div>
+        <label class="field-label" for="dialog-title-input">Course title</label>
+        <input id="dialog-title-input" class="input" type="text" value="Data Structures and Algorithms">
+      </div>
+      <div>
+        <label class="field-label" for="dialog-text">Syllabus text</label>
+        <textarea id="dialog-text" class="textarea" rows="8"># CS 102 — Data Structures and Algorithms
+## Course Outline
+### Arrays and Lists
+- Arrays and indexing
+- Linked lists
+### Trees
+- Binary trees
+- Heaps and priority queues
+## Week 9 — Graphs
+- BFS and DFS</textarea>
+      </div>
+      <p id="dialog-error" class="error" hidden>Enter at least one topic line or a course title.</p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button class="btn btn-primary" type="submit">Add syllabus</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      var cmos = window.SAGE_MOCK.cmos;
+      var state = {
+        currentCmo: null,
+        currentCourse: null,
+        searchQuery: ""
+      };
+
+      var views = {
+        start: document.getElementById("view-start"),
+        cmo: document.getElementById("view-cmo"),
+        course: document.getElementById("view-course")
+      };
+
+      var el = {
+        cmoSearch: document.getElementById("cmo-search"),
+        cmoList: document.getElementById("cmo-list"),
+        syllabusText: document.getElementById("syllabus-text"),
+        syllabusError: document.getElementById("syllabus-error"),
+        useSyllabus: document.getElementById("use-syllabus"),
+        cmoViewTitle: document.getElementById("cmo-view-title"),
+        cmoMeta: document.getElementById("cmo-meta"),
+        coursesCount: document.getElementById("courses-count"),
+        courseList: document.getElementById("course-list"),
+        courseTitle: document.getElementById("course-title"),
+        courseMeta: document.getElementById("course-meta"),
+        courseEvidence: document.getElementById("course-evidence"),
+        courseBack: document.getElementById("course-back"),
+        topicsSource: document.getElementById("topics-source"),
+        topicList: document.getElementById("topic-list"),
+        addSyllabus: document.getElementById("add-syllabus"),
+        briefOverview: document.getElementById("brief-overview"),
+        referenceList: document.getElementById("reference-list"),
+        starterPrompt: document.getElementById("starter-prompt"),
+        copyPrompt: document.getElementById("copy-prompt"),
+        accountBtn: document.getElementById("account-btn"),
+        accountMenu: document.getElementById("account-menu"),
+        restartDemo: document.getElementById("restart-demo"),
+        dialog: document.getElementById("syllabus-dialog"),
+        form: document.getElementById("syllabus-form"),
+        dialogCode: document.getElementById("dialog-code"),
+        dialogTitle: document.getElementById("dialog-title-input"),
+        dialogText: document.getElementById("dialog-text"),
+        dialogError: document.getElementById("dialog-error"),
+        dialogCancel: document.getElementById("dialog-cancel")
+      };
+
+      var SAMPLE_SYLLABUS = document.getElementById("syllabus-text").value;
+      var DIALOG_SYLLABUS = document.getElementById("dialog-text").value;
+      var BOILERPLATE = /\b(grading|grade|attendance|polic(y|ies)|instructor|professor|teacher|email|e-mail|office hours|consultation|academic integrity|plagiarism|deadline|late submission|textbook|references|bibliography|evaluation|classroom|contact|course description|learning outcomes?|objectives?|requirements?|materials|rubric|university|college|department|syllabus)\b/i;
+      var PREFIXED_TOPIC = /^\s*(?:week|module|unit|topic|lesson|chapter)\s*\d+\s*[:\-–—.)]*\s*(.+?)\s*$/i;
+
+      function showView(name) {
+        Object.keys(views).forEach(function (key) {
+          views[key].classList.toggle("active", key === name);
+        });
+        window.scrollTo(0, 0);
+      }
+
+      function cleanText(value) {
+        return value.replace(/[*_`]+/g, "").replace(/\u00a0/g, " ").replace(/\s+/g, " ").trim().replace(/^[\s\-–—:;.,]+|[\s\-–—:;.,]+$/g, "");
+      }
+
+      function topicName(value) {
+        var cleaned = cleanText(value);
+        var m = PREFIXED_TOPIC.exec(cleaned);
+        if (m) cleaned = cleanText(m[1]);
+        return cleaned;
+      }
+
+      function validTopic(name) {
+        return name.length >= 3 && name.length <= 160 && /[A-Za-z]/.test(name) && !BOILERPLATE.test(name);
+      }
+
+      function studyPrompt(name) {
+        return "Explain " + name + " in your own words and give one example.";
+      }
+
+      function parseSyllabus(text, codeFallback, titleFallback) {
+        var lines = text.split(/\r?\n/);
+        var code = null;
+        var courseTitle = null;
+        var firstHeading = null;
+        lines.forEach(function (raw) {
+          var line = raw.trim();
+          if (!line) return;
+          var h = /^#\s+(.+?)\s*#*$/.exec(line);
+          if (h && !firstHeading) {
+            var candidate = cleanText(h[1]);
+            if (candidate && !/^(syllabus|course syllabus|course outline)$/i.test(candidate)) {
+              firstHeading = candidate;
+            }
+          }
+          var c = /^(?:course\s*)?code\s*[:\-–—]\s*(.+?)\s*$/i.exec(line);
+          if (c && !code) code = cleanText(c[1]);
+          var t = /^(?:course\s*(?:title|name)|subject)\s*[:\-–—]\s*(.+?)\s*$/i.exec(line);
+          if (t && !courseTitle) courseTitle = cleanText(t[1]);
+        });
+        if (!code && codeFallback) code = cleanText(codeFallback);
+        if (!courseTitle && titleFallback) courseTitle = cleanText(titleFallback);
+        if (!courseTitle && firstHeading) courseTitle = firstHeading;
+
+        var topics = [];
+        var seen = {};
+        var currentParent = null;
+        var inOutline = false;
+
+        function add(rawName, parent) {
+          var name = topicName(rawName);
+          if (!validTopic(name)) return;
+          var key = name.toLowerCase();
+          if (seen[key]) return;
+          seen[key] = true;
+          topics.push({
+            name: name,
+            competency: parent || null,
+            prompt: studyPrompt(name),
+            evidence: cleanText(rawName).slice(0, 200)
+          });
+        }
+
+        lines.forEach(function (raw) {
+          var line = raw.trim();
+          if (!line) return;
+          var heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
+          if (heading) {
+            var level = heading[1].length;
+            var htext = cleanText(heading[2]);
+            if (!htext) return;
+            if (level === 1) {
+              inOutline = false;
+              currentParent = null;
+              return;
+            }
+            if (BOILERPLATE.test(htext)) {
+              inOutline = false;
+              currentParent = null;
+              return;
+            }
+            if (PREFIXED_TOPIC.test(htext)) {
+              inOutline = true;
+              add(htext, null);
+              currentParent = topicName(htext);
+              return;
+            }
+            if (/^(course outline|outline|topics|schedule|contents?)$/i.test(htext)) {
+              inOutline = true;
+              currentParent = null;
+              return;
+            }
+            inOutline = true;
+            add(htext, null);
+            currentParent = htext;
+            return;
+          }
+          if (PREFIXED_TOPIC.test(line)) {
+            add(line, currentParent);
+            currentParent = topicName(line);
+            return;
+          }
+          var bullet = /^\s*(?:\d+[.)]|[-*•])\s+(.+?)\s*$/.exec(line);
+          if (bullet && (inOutline || currentParent)) {
+            add(bullet[1], currentParent);
+            return;
+          }
+          if (/^(course outline|topics|schedule)$/i.test(cleanText(line))) {
+            inOutline = true;
+            return;
+          }
+          if (inOutline && validTopic(cleanText(line)) && line.length <= 160) {
+            add(line, currentParent);
+          }
+        });
+
+        return { code: code || "", title: courseTitle || "", topics: topics };
+      }
+
+      function baselineTopics(course) {
+        var name = course.title || "this course";
+        return [{
+          name: name,
+          competency: null,
+          prompt: studyPrompt(name),
+          evidence: course.evidence || ("Derived from course record: " + name)
+        }];
+      }
+
+      function makeCmoCourse(cmo, raw, index) {
+        var course = {
+          id: cmo.id + "-" + index,
+          title: raw.title,
+          code: raw.code || "",
+          units: raw.units || null,
+          evidence: raw.evidence || "",
+          cmoId: cmo.id,
+          cmoRef: cmo.reference,
+          cmoTitle: cmo.title,
+          sourceUrl: cmo.sourceUrl,
+          cmoSearchUrl: cmo.searchUrl,
+          topicsSource: "cmo",
+          syllabusLabel: "",
+          topics: []
+        };
+        course.topics = baselineTopics(course);
+        return course;
+      }
+
+      function renderCmoList(query) {
+        var q = (query || "").trim().toLowerCase();
+        var matches = cmos.filter(function (cmo) {
+          return !q || (cmo.reference + " " + cmo.title).toLowerCase().indexOf(q) !== -1;
+        });
+        el.cmoList.innerHTML = "";
+        if (!matches.length) {
+          var empty = document.createElement("li");
+          empty.className = "empty";
+          empty.textContent = "No CMOs match that search.";
+          el.cmoList.appendChild(empty);
+          return;
+        }
+        matches.forEach(function (cmo) {
+          var li = document.createElement("li");
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "row-btn";
+          var main = document.createElement("span");
+          main.className = "row-title";
+          main.textContent = cmo.title;
+          var meta = document.createElement("span");
+          meta.className = "row-meta";
+          meta.textContent = cmo.reference + " · " + cmo.courses.length + " extracted courses";
+          main.appendChild(meta);
+          var action = document.createElement("span");
+          action.className = "row-action";
+          action.textContent = "View courses";
+          btn.appendChild(main);
+          btn.appendChild(action);
+          btn.addEventListener("click", function () { openCmo(cmo.id); });
+          li.appendChild(btn);
+          el.cmoList.appendChild(li);
+        });
+      }
+
+      function openCmo(id) {
+        var cmo = cmos.filter(function (item) { return item.id === id; })[0];
+        if (!cmo) return;
+        state.currentCmo = cmo;
+        el.cmoViewTitle.textContent = cmo.title;
+        el.cmoMeta.innerHTML = "";
+        el.cmoMeta.appendChild(document.createTextNode(cmo.reference + " · " + cmo.category + " · "));
+        var link = document.createElement("a");
+        link.href = cmo.sourceUrl;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "Official CHED PDF";
+        el.cmoMeta.appendChild(link);
+        el.coursesCount.textContent = cmo.courses.length + " extracted courses. Open a course for topics, references, and a starter prompt.";
+        el.courseList.innerHTML = "";
+        cmo.courses.forEach(function (raw, index) {
+          var li = document.createElement("li");
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "row-btn";
+          var main = document.createElement("span");
+          main.className = "row-title";
+          main.textContent = raw.title;
+          var meta = document.createElement("span");
+          meta.className = "row-meta";
+          var bits = [];
+          if (raw.code && raw.code !== raw.title) bits.push(raw.code);
+          if (raw.units) bits.push(raw.units + " units");
+          if (!bits.length) bits.push("Units not listed");
+          meta.textContent = bits.join(" · ");
+          main.appendChild(meta);
+          var action = document.createElement("span");
+          action.className = "row-action";
+          action.textContent = "Open course";
+          btn.appendChild(main);
+          btn.appendChild(action);
+          btn.addEventListener("click", function () {
+            var course = makeCmoCourse(cmo, raw, index);
+            course.backTo = "cmo";
+            openCourse(course);
+          });
+          li.appendChild(btn);
+          el.courseList.appendChild(li);
+        });
+        showView("cmo");
+      }
+
+      function buildBrief(course) {
+        var topics = course.topics || [];
+        var names = topics.slice(0, 12).map(function (t) { return t.name; }).join("; ");
+        var sourceLabel = course.cmoRef || "your class syllabus";
+        var head = course.title + (course.code ? " (" + course.code + ")" : "");
+        var units = course.units ? " worth " + course.units + " units" : "";
+        var overview = head + units + " is drawn from " + sourceLabel + ". Key topics: " + (names || "none extracted yet") + ". This overview is assembled from SAGE's extracted course and topic records; verify consequential details against the linked CMO or syllabus.";
+        var starter = "You are helping me study " + course.title + (course.code ? " (" + course.code + ")" : "") + ". Context: " + overview + " Focus topics: " + (names || course.title) + ". Start by asking me one diagnostic question to find out what I already know, then teach the weakest topic first with a concrete example and a short practice task.";
+
+        var refs = [];
+        if (course.cmoRef) {
+          refs.push({ label: course.cmoRef + " — " + course.cmoTitle, url: course.cmoSearchUrl });
+          refs.push({ label: "Official CHED source PDF", url: course.sourceUrl });
+        }
+        refs.push({ label: "Search CHED CMOs for: " + course.title, url: "https://kurso.kuyacarlo.dev/?q=" + encodeURIComponent(course.title) });
+        if (topics.length) {
+          refs.push({ label: "Search CHED CMOs for: " + topics[0].name, url: "https://kurso.kuyacarlo.dev/?q=" + encodeURIComponent(topics[0].name) });
+        }
+        return { overview: overview, starter: starter, refs: refs };
+      }
+
+      function renderCourse() {
+        var course = state.currentCourse;
+        if (!course) return;
+        el.courseTitle.textContent = course.title;
+        var metaBits = [];
+        if (course.code) metaBits.push(course.code);
+        if (course.units) metaBits.push(course.units + " units");
+        if (course.cmoRef) metaBits.push(course.cmoRef);
+        else metaBits.push("From class syllabus");
+        el.courseMeta.textContent = metaBits.join(" · ");
+
+        if (course.evidence) {
+          el.courseEvidence.hidden = false;
+          el.courseEvidence.textContent = "Source: " + course.evidence;
+        } else {
+          el.courseEvidence.hidden = true;
+          el.courseEvidence.textContent = "";
+        }
+
+        el.courseBack.textContent = course.backTo === "cmo" ? "Back to courses" : "Start over";
+        el.courseBack.setAttribute("data-go", course.backTo === "cmo" ? "cmo" : "start");
+
+        var topics = course.topics || [];
+        el.topicsSource.textContent = topics.length
+          ? (course.topicsSource === "syllabus"
+              ? "From syllabus" + (course.syllabusLabel ? " · " + course.syllabusLabel : "") + " · " + topics.length + (topics.length === 1 ? " topic" : " topics")
+              : "From CMO record · " + topics.length + (topics.length === 1 ? " topic" : " topics"))
+          : "No topics yet";
+
+        el.topicList.innerHTML = "";
+        if (!topics.length) {
+          var empty = document.createElement("li");
+          empty.textContent = "No topics yet. Add a class syllabus to generate them.";
+          el.topicList.appendChild(empty);
+        } else {
+          topics.forEach(function (topic) {
+            var li = document.createElement("li");
+            var h = document.createElement("h3");
+            h.textContent = topic.name;
+            var p = document.createElement("p");
+            p.className = "topic-prompt";
+            p.textContent = topic.prompt;
+            li.appendChild(h);
+            li.appendChild(p);
+            el.topicList.appendChild(li);
+          });
+        }
+
+        var brief = buildBrief(course);
+        el.briefOverview.textContent = brief.overview;
+        el.starterPrompt.textContent = brief.starter;
+        el.referenceList.innerHTML = "";
+        brief.refs.forEach(function (ref) {
+          var li = document.createElement("li");
+          var a = document.createElement("a");
+          a.href = ref.url;
+          a.target = "_blank";
+          a.rel = "noopener";
+          a.textContent = ref.label;
+          li.appendChild(a);
+          el.referenceList.appendChild(li);
+        });
+        el.copyPrompt.textContent = "Copy prompt";
+      }
+
+      function openCourse(course) {
+        state.currentCourse = course;
+        renderCourse();
+        showView("course");
+      }
+
+      function openSyllabusCourse(text, codeFallback, titleFallback) {
+        var parsed = parseSyllabus(text, codeFallback, titleFallback);
+        if (!parsed.title && !parsed.topics.length) {
+          return null;
+        }
+        var course = {
+          id: "syllabus-" + Date.now(),
+          title: parsed.title || parsed.code || "Class syllabus",
+          code: parsed.code || "",
+          units: null,
+          evidence: "",
+          cmoRef: null,
+          cmoTitle: null,
+          sourceUrl: null,
+          cmoSearchUrl: null,
+          topicsSource: "syllabus",
+          syllabusLabel: parsed.code || parsed.title || "class syllabus",
+          backTo: "start",
+          topics: parsed.topics
+        };
+        return course;
+      }
+
+      function useSyllabus() {
+        var text = el.syllabusText.value;
+        var course = openSyllabusCourse(text);
+        if (!course) {
+          el.syllabusError.hidden = false;
+          return;
+        }
+        el.syllabusError.hidden = true;
+        openCourse(course);
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+        }
+        return Promise.resolve(legacyCopy(text));
+      }
+
+      function legacyCopy(text) {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try { document.execCommand("copy"); } catch (e) { /* noop */ }
+        document.body.removeChild(area);
+      }
+
+      function closeMenu() {
+        el.accountMenu.classList.remove("open");
+        el.accountBtn.setAttribute("aria-expanded", "false");
+      }
+
+      function restartDemo() {
+        closeMenu();
+        state.currentCmo = null;
+        state.currentCourse = null;
+        state.searchQuery = "";
+        el.cmoSearch.value = "";
+        el.syllabusText.value = SAMPLE_SYLLABUS;
+        el.dialogText.value = DIALOG_SYLLABUS;
+        el.dialogCode.value = "CS 102";
+        el.dialogTitle.value = "Data Structures and Algorithms";
+        el.syllabusError.hidden = true;
+        el.copyPrompt.textContent = "Copy prompt";
+        renderCmoList("");
+        showView("start");
+      }
+
+      el.cmoSearch.addEventListener("input", function () {
+        state.searchQuery = el.cmoSearch.value;
+        renderCmoList(state.searchQuery);
+      });
+      el.useSyllabus.addEventListener("click", useSyllabus);
+
+      document.querySelectorAll("[data-go]").forEach(function (node) {
+        node.addEventListener("click", function (event) {
+          event.preventDefault();
+          var target = node.getAttribute("data-go");
+          if (target === "start") {
+            showView("start");
+          } else if (target === "cmo" && state.currentCmo) {
+            openCmo(state.currentCmo.id);
+          }
+        });
+      });
+
+      el.accountBtn.addEventListener("click", function (event) {
+        event.stopPropagation();
+        var open = el.accountMenu.classList.toggle("open");
+        el.accountBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+      document.addEventListener("click", function (event) {
+        if (!el.accountMenu.contains(event.target) && event.target !== el.accountBtn) closeMenu();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeMenu();
+      });
+      el.restartDemo.addEventListener("click", restartDemo);
+
+      el.copyPrompt.addEventListener("click", function () {
+        copyText(el.starterPrompt.textContent).then(function () {
+          el.copyPrompt.textContent = "Copied";
+          window.setTimeout(function () {
+            el.copyPrompt.textContent = "Copy prompt";
+          }, 2000);
+        });
+      });
+
+      el.addSyllabus.addEventListener("click", function () {
+        el.dialogError.hidden = true;
+        el.dialog.showModal();
+      });
+      el.dialogCancel.addEventListener("click", function () { el.dialog.close(); });
+      el.form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var course = state.currentCourse;
+        if (!course) return;
+        var parsed = parseSyllabus(el.dialogText.value, el.dialogCode.value, el.dialogTitle.value);
+        if (!parsed.title && !parsed.topics.length) {
+          el.dialogError.hidden = false;
+          return;
+        }
+        el.dialogError.hidden = true;
+        course.topics = parsed.topics;
+        course.topicsSource = "syllabus";
+        course.syllabusLabel = parsed.code || parsed.title || "class syllabus";
+        el.dialog.close();
+        renderCourse();
+      });
+
+      renderCmoList("");
+    })();
+  </script>
+</body>
+</html>
