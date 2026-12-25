@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAGE — Study Workspace</title>
+  <meta name="description" content="Select your program, open a course, bring a class syllabus, and get a grounded study brief.">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page-frame">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header workspace-header">
+    <div class="container header-row">
+      <a class="brand" href="/">SAGE</a>
+      <form class="program-search" id="program-form" role="search" autocomplete="off">
+        <label class="field-label" for="program-input">Search your program</label>
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="field-input with-icon" id="program-input" name="q" type="search" role="combobox" aria-label="Search your program" placeholder="e.g. Bachelor of Elementary Education (BEEd)" aria-autocomplete="list" aria-controls="program-results" aria-expanded="false">
+        </div>
+        <ul class="program-results" id="program-results" role="listbox" aria-label="Program results" hidden></ul>
+      </form>
+      <button class="button" id="open-syllabus" type="button">
+        <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></svg>
+        <span>Upload Syllabus</span>
+      </button>
+    </div>
+  </header>
+
+  <h1 class="visually-hidden">SAGE Study Workspace</h1>
+
+  <div class="workspace-shell">
+    <aside class="sidebar" aria-label="Program and courses">
+      <section class="program-context" aria-labelledby="program-heading">
+        <h2 id="program-heading">Loading program…</h2>
+        <p class="meta" id="program-meta">Fetching CHED curriculum program.</p>
+      </section>
+
+      <section aria-labelledby="courses-heading">
+        <h2 id="courses-heading">Courses</h2>
+        <div class="course-list" id="course-list" role="group" aria-label="Courses in this program"></div>
+      </section>
+
+      <p class="sidebar-note">SAGE turns CHED CMO documents and class syllabi into structured course study briefs.</p>
+    </aside>
+
+    <main class="workspace-main" id="main">
+      <div id="main-status" class="empty-state" role="status" aria-live="polite">Loading study workspace…</div>
+
+      <div id="course-view" hidden>
+        <div class="course-header">
+          <h2 id="course-title"></h2>
+          <p class="meta" id="course-meta"></p>
+        </div>
+
+        <section aria-labelledby="topics-heading">
+          <h2 class="section-title" id="topics-heading">Topics</h2>
+          <div class="topic-grid" id="topics-list" role="group" aria-label="Course topics"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="overview-heading">
+          <h2 id="overview-heading">Study Brief — Overview</h2>
+          <p id="overview-text"></p>
+        </section>
+
+        <section aria-labelledby="references-heading">
+          <h2 class="section-title" id="references-heading">References &amp; Source Documents</h2>
+          <ul class="ref-list" id="references-list"></ul>
+        </section>
+
+        <section class="panel" aria-labelledby="prompt-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="prompt-heading">Starter Prompt</h2>
+              <p class="meta">Ready for your AI study session</p>
+            </div>
+            <button class="button secondary small" id="copy-prompt" type="button">
+              <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+              <span>Copy prompt</span>
+            </button>
+          </div>
+          <p class="prompt-block" id="prompt-text"></p>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer workspace-footer">
+    <div class="container footer-row">
+      <span>SAGE · Academic Study Workspace</span>
+      <nav aria-label="Footer">
+        <ul class="footer-links">
+          <li><a class="nav-link" href="/docs">API docs</a></li>
+          <li><a class="nav-link" href="https://kurso.kuyacarlo.dev/api/v1" target="_blank" rel="noopener">Source data notice</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <dialog id="syllabus-dialog" aria-labelledby="syllabus-dialog-title">
+    <form class="dialog-body" id="syllabus-form" method="dialog">
+      <h2 id="syllabus-dialog-title">Upload class syllabus</h2>
+      <p class="form-field" id="syllabus-course-label">Course: <strong id="syllabus-course-name"></strong></p>
+      <div class="form-field">
+        <label class="field-label" for="syllabus-title">Syllabus title (optional)</label>
+        <input class="field-input" id="syllabus-title" name="title" type="text" maxlength="200">
+      </div>
+      <div class="form-field">
+        <label class="field-label" for="syllabus-text">Syllabus text</label>
+        <textarea class="field-textarea" id="syllabus-text" name="text" required placeholder="Paste the course outline and topics from your class syllabus."></textarea>
+      </div>
+      <p class="form-error" id="syllabus-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="button secondary" id="syllabus-cancel" type="button">Cancel</button>
+        <button class="button" id="syllabus-submit" type="submit">Add syllabus</button>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript>
+    <div class="container section">
+      <p class="error-state">This study workspace needs JavaScript to load CHED programs and courses. Enable JavaScript and reload.</p>
+    </div>
+  </noscript>
+  <script src="/static/app.js"></script>
+</body>
+</html>

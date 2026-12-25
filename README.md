@@ -71,12 +71,13 @@ to Postgres. `docker compose up -d` runs both `db` (postgres:17-alpine) and `web
 | HTTP routers (`sage/routers/study.py`) | Implemented under `/api` |
 | MCP surface (`sage/mcp/server.py`) | Implemented (8 tools + `cmo://` resource) |
 | `sage/main.py` | Implemented (`/health`, `/`, `/api`, `/mcp-server`) |
-| Tests | 18 offline tests passing (`pytest -q`) |
-| UI / design | **Pending user grilling** — no scaffold, no promises |
+| Tests | 19 offline tests passing (`pytest -q`) |
+| UI | Landing at `/`, study workspace at `/workspace` (static HTML/CSS/JS, Oxford Academe design system) |
 | Notion publish connector | Optional, later — not in core |
 
 ### HTTP API
 
+- `GET /api/programs?q=&limit=` — upstream CHED curriculum-program search for the program picker
 - `GET /api/search?q=&year=&category=&limit=` — upstream CMO search
 - `GET /api/cmo/{id_or_reference}` — CMO document from upstream
 - `GET /api/cmo/{id_or_reference}/courses?refresh=` — extract/cached courses

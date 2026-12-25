@@ -10,6 +10,15 @@ from sage.services import study
 router = APIRouter(prefix="/api", tags=["study"])
 
 
+@router.get("/programs")
+async def list_programs(
+    q: str | None = Query(None, max_length=200),
+    limit: int = Query(20, ge=1, le=100),
+):
+    """List/search upstream curriculum-program CMOs for the program picker."""
+    return await study.list_programs(q, limit=limit)
+
+
 @router.get("/search")
 async def search_cmo(
     q: str = Query(..., min_length=1, max_length=500),
@@ -50,10 +59,7 @@ async def get_course_syllabi(course_id: UUID):
 
 @router.get("/courses/{course_id}/study-brief", response_model=StudyBrief)
 async def get_study_brief(course_id: UUID):
-    """Return the cached study brief, or build one if it does not exist yet."""
-    cached = await study.get_cached_brief(course_id)
-    if cached is not None:
-        return cached
+    """Return the cached study brief if still fresh, otherwise rebuild it."""
     return await study.build_study_brief(course_id)
 
 

@@ -33,6 +33,12 @@ async def read_cmo(id_or_reference: str) -> str:
 
 
 @mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True})
+async def search_programs(query: str | None = None, limit: int = 20) -> list[dict]:
+    """Search CHED curriculum-program CMOs for the program picker."""
+    return await study.list_programs(query, limit=limit)
+
+
+@mcp.tool(annotations={"readOnlyHint": True, "idempotentHint": True})
 async def search_cmo(
     query: str,
     year: int | None = None,

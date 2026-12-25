@@ -24,6 +24,7 @@ from sage.models.study import (
 from sage.upstream.cmo import CmoClient, UpstreamError, UpstreamNotFound
 
 EXTRACTOR_VERSION = "courses-v1"
+BRIEF_VERSION = "brief-v2"
 
 
 class NotFoundError(Exception):
@@ -59,6 +60,29 @@ async def search_cmo(
     async with _client(client) as cmo:
         items = await cmo.search(query, year=year, category=category, limit=limit)
     return [item.model_dump(mode="json") for item in items]
+
+
+async def list_programs(
+    query: str | None = None,
+    *,
+    limit: int = 20,
+    client: CmoClient | None = None,
+) -> list[dict[str, Any]]:
+    """List/search upstream CHED curriculum-program CMOs for the program picker."""
+    q = (query or "").strip()
+    async with _client(client) as cmo:
+        if q:
+            items = await cmo.search(q, category="curriculum_program", limit=max(1, min(limit, 10)))
+        else:
+            docs = await cmo.list_documents(category="curriculum_program", limit=100)
+            items = docs[: max(1, min(limit, 100))]
+    base = (settings.kurso_api_base_url or "").rstrip("/")
+    out: list[dict[str, Any]] = []
+    for item in items:
+        data = item.model_dump(mode="json")
+        data["document_url"] = f"{base}/api/v1/documents/{item.id}"
+        out.append(data)
+    return out
 
 
 async def get_courses(
@@ -227,13 +251,14 @@ async def get_syllabus(syllabus_id: UUID | str) -> dict[str, Any]:
 
 def _build_overview(course: Course, topics: list[Topic]) -> str:
     source = course.cmo_reference or "the provided syllabus"
-    bits = [f"{course.course_title}"]
-    if course.course_code:
-        bits.append(f"({course.course_code})")
-    head = " ".join(bits)
-    units = f" worth {course.units} units" if course.units else ""
+    head = (
+        f"{course.course_title} ({course.course_code})"
+        if course.course_code
+        else course.course_title
+    )
+    units = f"{course.units}-unit " if course.units else ""
     intro = (
-        f"{head}{units} is drawn from {source}. "
+        f"{head} is a {units}course drawn from {source}. "
         "This overview is assembled from SAGE's extracted course and topic records; "
         "verify consequential details against the linked CMO or syllabus."
     )
@@ -249,7 +274,6 @@ def _build_starter_prompt(course: Course, topics: list[Topic], overview: str) ->
     return (
         f"You are helping me study {course.course_title}"
         f"{f' ({course.course_code})' if course.course_code else ''}. "
-        f"Context: {overview} "
         f"Focus topics: {names}. "
         "Start by asking me one diagnostic question to find out what I already know, "
         "then teach the weakest topic first with a concrete example and a short practice task."
@@ -317,6 +341,7 @@ async def _build_references(
 
 def _brief_hash(course: Course, topics: list[Topic]) -> str:
     raw = {
+        "version": BRIEF_VERSION,
         "course": course.model_dump(mode="json"),
         "topics": [(t.topic_name, t.study_prompt, t.competency) for t in topics],
     }

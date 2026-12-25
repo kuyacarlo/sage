@@ -58,6 +58,24 @@ def test_search_and_cmo_error_mapping(monkeypatch):
     assert client.get("/api/cmo/boom").status_code == 502
 
 
+def test_programs_route(monkeypatch):
+    async def fake_programs(query=None, limit=20):
+        return [
+            {
+                "id": "doc-1",
+                "cmo_reference": "CMO No. 30, Series of 2004",
+                "title": "Teacher Education Curriculum",
+                "document_url": "https://kurso.test/api/v1/documents/doc-1",
+            }
+        ]
+
+    monkeypatch.setattr(study_service, "list_programs", fake_programs)
+    client = TestClient(make_app())
+    response = client.get("/api/programs", params={"q": "education"})
+    assert response.status_code == 200
+    assert response.json()[0]["cmo_reference"] == "CMO No. 30, Series of 2004"
+
+
 def test_courses_and_study_brief_routes(monkeypatch):
     course_id = "11111111-1111-1111-1111-111111111111"
 

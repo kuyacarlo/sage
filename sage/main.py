@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 import fastmcp
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from fastmcp.utilities.lifespan import combine_lifespans
 
 fastmcp.settings.show_server_banner = False
@@ -41,6 +43,10 @@ app = FastAPI(
 app.include_router(study.router)
 app.mount("/mcp-server", mcp_app)
 
+STATIC_DIR = Path(__file__).parent / "static"
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
 
 @app.exception_handler(NotFoundError)
 async def handle_not_found(_: Request, exc: NotFoundError) -> JSONResponse:
@@ -68,13 +74,13 @@ async def health_check():
 
 
 @app.get("/")
-async def root():
-    return {
-        "name": settings.project_name,
-        "description": "Downstream study layer over CHED CMO data",
-        "docs": "/docs",
-        "mcp": "/mcp-server",
-    }
+async def landing():
+    return FileResponse(STATIC_DIR / "landing.html")
+
+
+@app.get("/workspace")
+async def workspace():
+    return FileResponse(STATIC_DIR / "workspace.html")
 
 
 if __name__ == "__main__":

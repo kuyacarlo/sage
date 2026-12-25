@@ -138,7 +138,11 @@ LLM extraction) is the next product step.
 
 ## Deferred / not in SAGE core
 
-- **UI**: pending user grilling. No scaffold, no design commitments yet.
+- **UI**: static landing (`/`, `sage/static/landing.html`) and program-first study
+  workspace (`/workspace`, `sage/static/workspace.html`) using the Oxford
+  Academe tokens in `sage/static/styles.css`. Backed by `/api/programs`,
+  `/api/cmo/{id}/courses`, `/api/courses/{id}/topics`,
+  `/api/courses/{id}/study-brief`, and `POST /api/syllabi`.
 - **Notion**: optional publish connector later; no Notion code in core.
 - **Corpus ingest / OCR / FTS**: upstream only.
 - **LLM topic expansion**: legacy used Vultr `Qwen2.5-Coder-32B-Instruct`. Any
