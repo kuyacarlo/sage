@@ -68,7 +68,7 @@ docker compose up -d
 ### Bare Metal
 ```bash
 # Clone
-git clone ssh://git@forge.kuyacarlo.dev:2222/kuyacarlo/sage.git
+git clone https://github.com/kuyacarlo/sage.git
 cd sage
 
 # Copy env
@@ -150,6 +150,8 @@ SAGE is currently in **v1.0 (Beta)**. Below are the known system behaviors and t
 
 **Solo submission** — MLH Global Hack Week 2026
 
-## Archive provenance
+## Submission provenance
 
-The original MLH Global Hack Week 2026 submission snapshot is archived at [kuyacarlo/sage-mcp](https://github.com/kuyacarlo/sage-mcp). The canonical active repository is [kuyacarlo/sage](https://forge.kuyacarlo.dev/kuyacarlo/sage).
+The MLH Global Hack Week 2026 submission snapshot is preserved at commit
+`6ebf445` on the protected `submission` branch and tag `mlh-submission-2026`.
+Active development continues on `main`.
