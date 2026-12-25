@@ -145,6 +145,12 @@ async def get_topics(course_id: UUID | str) -> dict[str, Any]:
     course = await get_course(course_id)
     topics = await store.list_topics(course.id)
     selected, source = _select_topics(topics)
+    if source == "syllabus":
+        # If a course has several syllabi, expose the most recent syllabus's topics.
+        syllabi = await store.list_syllabi(course.id)
+        if syllabi:
+            latest_id = syllabi[0].id
+            selected = [topic for topic in selected if topic.syllabus_id == latest_id] or selected
     if not selected:
         selected = await store.replace_topics(
             course_id=course.id, topics=_baseline_topics(course), source="cmo"

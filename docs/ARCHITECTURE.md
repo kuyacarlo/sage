@@ -1,7 +1,7 @@
 # SAGE architecture
 
-Status: base skeleton at `3eae08a` (`rearchitect`). Sections marked **planned**
-describe the target design; nothing marked planned exists in the tree yet.
+Status: implemented backend at `rearchitect` (core chain + tests; UI pending
+user grilling). The LLM enrichment layer is deliberately not built yet.
 
 ## Components and boundaries
 
@@ -9,11 +9,11 @@ describe the target design; nothing marked planned exists in the tree yet.
 | --- | --- | --- |
 | CMO document corpus, OCR, full-text index, search, document reads | Upstream `ched-cmo-search` / kurso | `https://kurso.kuyacarlo.dev` (Cloudflare Worker + D1) |
 | Derived course rows, syllabi, topics, study briefs, extraction runs | SAGE | Postgres (`001_init.sql`) |
-| CMO -> courses extraction with evidence | SAGE | `sage/extract` (**planned**) |
-| Syllabus parsing (user-provided text) | SAGE | `sage/extract` (**planned**) |
-| Study-brief composition | SAGE | `sage/services` (**planned**) |
-| HTTP API | SAGE | `sage/routers` (**planned**) |
-| MCP server | SAGE | `sage/mcp` (**planned**) |
+| CMO -> courses extraction with evidence | SAGE | `sage/extract/courses.py` |
+| Syllabus parsing (user-provided text) | SAGE | `sage/extract/syllabus.py` |
+| Study-brief composition | SAGE | `sage/services/study.py` |
+| HTTP API | SAGE | `sage/routers/study.py` |
+| MCP server | SAGE | `sage/mcp/server.py` |
 | Notion publishing (optional connector, later) | SAGE (not core) | none — do not add Notion code to core |
 
 SAGE holds **no** `cmo_documents`, `programs`, or `curriculum_topics` corpus
@@ -93,22 +93,21 @@ extractor returned nothing (see `store.save_cmo_courses`).
 - **Citations stay attached.** Study brief `source_hash` records the input
   digest; `references` carry upstream URLs plus search links.
 
-## API and MCP surface (planned)
+## API and MCP surface
 
-Names are **planned**; none of the routers/MCP modules exist yet. The contract
-is the five-step chain and the model shapes; exact HTTP paths and MCP tool
-spellings will be fixed by the router/MCP lanes (MCP tool names shown are the
-intended vocabulary, with `get_commons_tree` becoming `get_courses`).
+| Step | MCP tool | HTTP | Backed by |
+| --- | --- | --- | --- |
+| Search CMO | `search_cmo` | `GET /api/search` | upstream `CmoClient.search` |
+| Get CMO | `get_cmo` | `GET /api/cmo/{id_or_reference}` | upstream `CmoClient.resolve` |
+| Get courses (extract/cache) | `get_courses` | `GET /api/cmo/{id_or_reference}/courses` | `sage/extract/courses.py` + `store.save_cmo_courses` |
+| Get one course | `get_course` | `GET /api/courses/{id}` | `store.get_course` |
+| Add syllabus | `upload_syllabus` | `POST /api/syllabi` | `sage/extract/syllabus.py` + `store.save_syllabus` |
+| Get syllabus | `get_syllabus` | `GET /api/syllabi/{id}` | `store.get_syllabus` + topics |
+| Get topics | `get_topics` | `GET /api/courses/{id}/topics` | `store.list_topics` (syllabus preferred, CMO/baseline fallback) |
+| Study brief | `get_study_brief` | `GET\|POST /api/courses/{id}/study-brief` | `sage/services/study.py` + `store` |
 
-| Step | MCP tool (planned) | Backed by |
-| --- | --- | --- |
-| Search CMO | `search_cmo` | upstream `CmoClient.search` |
-| Get CMO | `get_cmo` | upstream `CmoClient.get_document` |
-| Extract courses | `extract_courses` | `sage/extract` + `store.save_cmo_courses` |
-| Get courses | `get_courses` | `store.list_courses_for_cmo` |
-| Add / get syllabus | `add_syllabus`, `get_syllabus` | `store.save_syllabus`, `store.get_syllabus` |
-| Extract / get topics | `extract_topics`, `get_topics` | `sage/extract` + `store.replace_topics`, `store.list_topics` |
-| Study brief | `get_study_brief` | `store.get_study_brief` / `save_study_brief` |
+MCP resource: `cmo://{id_or_reference}` returns the upstream markdown (or
+fulltext when markdown is absent). MCP is mounted at `/mcp-server`.
 
 ## Module map
 
@@ -119,13 +118,23 @@ intended vocabulary, with `get_commons_tree` becoming `get_courses`).
 | `sage/store.py` | All Postgres reads/writes for courses, syllabi, topics, briefs, runs | Implemented |
 | `sage/models/study.py` | Pydantic contract: `CmoDocument`, `ExtractedCourse`, `Course`, `ExtractedTopic`, `Topic`, `ParsedSyllabus`, `SyllabusCreate`, `Syllabus`, `Reference`, `StudyBrief` | Implemented |
 | `sage/migrations/001_init.sql` | Schema above | Implemented |
-| `sage/upstream/` | Typed `CmoClient` over kurso HTTP endpoints | Placeholder `__init__.py` |
-| `sage/extract/` | CMO course extraction, syllabus parsing, topic extraction, provenance/evidence | Placeholder `__init__.py` |
-| `sage/services/` | Orchestration: extract -> store -> brief composition | Placeholder `__init__.py` |
-| `sage/routers/` | HTTP API | Placeholder `__init__.py` |
-| `sage/mcp/` | FastMCP server (legacy tool vocabulary preserved where useful, see `docs/LEGACY-DATA-FORMATS.md`) | Not in tree |
-| `sage/main.py` | ASGI entrypoint (`sage.main:app`); DB connect on startup | Not in tree |
-| `tests/` | pytest suite (`asyncio_mode = "auto"`, no live network) | Not in tree |
+| `sage/upstream/cmo.py` | Typed `CmoClient` over kurso HTTP endpoints, with `httpx.MockTransport` tests | Implemented |
+| `sage/extract/courses.py` | Deterministic CMO course extraction (tables, code lines, unit lines, program-of-study tokens) with effort diagnostics | Implemented |
+| `sage/extract/syllabus.py` | Deterministic syllabus metadata + ordered topic parser | Implemented |
+| `sage/services/study.py` | Orchestration: extract -> store -> brief composition | Implemented |
+| `sage/routers/study.py` | HTTP API under `/api` | Implemented |
+| `sage/mcp/server.py` | FastMCP tools + `cmo://` resource | Implemented |
+| `sage/main.py` | ASGI entrypoint (`sage.main:app`); DB connect on startup, MCP mounted at `/mcp-server` | Implemented |
+| `tests/` | pytest suite (`asyncio_mode = "auto"`, offline; disposable Postgres proof script is external) | 18 tests passing |
+
+### Extraction limits (known)
+
+The CMO course extractor is deliberately conservative. OCR-flattened
+program-of-study tables yield only explicit `CODE N UNITS` tokens (e.g. `GE 1`,
+`PE 4`, `NSTP 1`) plus explicit `CODE — Title` / `Title N units` lines and real
+markdown tables; prose tables without codes are reported in diagnostics rather
+than guessed. Improving structured curriculum extraction (and optional grounded
+LLM extraction) is the next product step.
 
 ## Deferred / not in SAGE core
 

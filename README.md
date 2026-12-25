@@ -24,13 +24,13 @@ without going through a CMO.
 ## Architecture in 10 lines
 
 1. SAGE is FastAPI + FastMCP (`pyproject.toml`).
-2. `sage/upstream` will hold a typed `CmoClient` for kurso.
-3. `sage/extract` will hold deterministic extractors (courses, syllabus topics).
+2. `sage/upstream/cmo.py` holds the typed `CmoClient` for kurso.
+3. `sage/extract` holds deterministic extractors (CMO courses, syllabus topics).
 4. `sage/store.py` persists derived rows in Postgres (`asyncpg`).
 5. `sage/migrations/001_init.sql` is the schema; migrations run on connect (`sage/database.py`).
 6. `sage/models/study.py` is the typed data contract.
-7. `sage/routers` will expose the HTTP surface.
-8. `sage/mcp` will expose the MCP surface.
+7. `sage/routers/study.py` exposes the HTTP surface under `/api`.
+8. `sage/mcp/server.py` exposes the MCP tools/resources (mounted at `/mcp-server`).
 9. SAGE never returns a row whose `evidence` it cannot point at in the source.
 10. Notion, if it returns, is an optional publish connector — never core.
 
@@ -48,10 +48,6 @@ uv run uvicorn sage.main:app --host 0.0.0.0 --port 5463
 Migrations in `sage/migrations/` are applied automatically when the app connects
 to Postgres. `docker compose up -d` runs both `db` (postgres:17-alpine) and `web`.
 
-> `sage/main.py` (the ASGI entrypoint) is **not in the tree yet** — the base
-> commit is a skeleton. The uvicorn command above is the intended invocation and
-> will work once `sage/main.py` lands.
-
 ### Environment
 
 | Variable | Default | Purpose |
@@ -66,17 +62,33 @@ to Postgres. `docker compose up -d` runs both `db` (postgres:17-alpine) and `web
 
 | Piece | State |
 | --- | --- |
-| Postgres schema (`001_init.sql`) | Present |
-| Typed models (`sage/models/study.py`) | Present |
-| Store layer (`sage/store.py`) | Present |
-| Settings + DB pool/migrations | Present |
-| `CmoClient` (`sage/upstream`) | Not built (placeholder `__init__.py`) |
-| Extractors (`sage/extract`) | Not built (placeholder `__init__.py`) |
-| HTTP routers (`sage/routers`) | Not built (placeholder `__init__.py`) |
-| MCP surface (`sage/mcp`) | Not built |
-| `sage/main.py` | Not built |
+| Postgres schema (`001_init.sql`) | Implemented |
+| Typed models (`sage/models/study.py`) | Implemented |
+| Store layer (`sage/store.py`) | Implemented |
+| Settings + DB pool/migrations | Implemented |
+| `CmoClient` (`sage/upstream/cmo.py`) | Implemented (unit-tested with `httpx.MockTransport`) |
+| Extractors (`sage/extract`) | Implemented (deterministic, provenance-first) |
+| HTTP routers (`sage/routers/study.py`) | Implemented under `/api` |
+| MCP surface (`sage/mcp/server.py`) | Implemented (8 tools + `cmo://` resource) |
+| `sage/main.py` | Implemented (`/health`, `/`, `/api`, `/mcp-server`) |
+| Tests | 18 offline tests passing (`pytest -q`) |
 | UI / design | **Pending user grilling** — no scaffold, no promises |
 | Notion publish connector | Optional, later — not in core |
+
+### HTTP API
+
+- `GET /api/search?q=&year=&category=&limit=` — upstream CMO search
+- `GET /api/cmo/{id_or_reference}` — CMO document from upstream
+- `GET /api/cmo/{id_or_reference}/courses?refresh=` — extract/cached courses
+- `GET /api/courses/{id}` / `/topics` / `/syllabi`
+- `GET|POST /api/courses/{id}/study-brief` — overview + references + starter prompt
+- `POST /api/syllabi` — register a user-provided syllabus; `GET /api/syllabi/{id}`
+
+### MCP tools
+
+`search_cmo`, `get_cmo`, `get_courses`, `get_course`, `get_topics`,
+`upload_syllabus`, `get_syllabus`, `get_study_brief`, plus the
+`cmo://{id_or_reference}` resource.
 
 ## Legacy snapshot
 
