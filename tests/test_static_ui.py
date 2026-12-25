@@ -30,16 +30,18 @@ def test_css_has_no_px_units_or_banned_effects():
     assert "blur(" not in lowered
 
 
-def test_css_font_sizes_are_at_least_1_5rem():
+def test_css_font_sizes_follow_kurso_scale():
     css = (STATIC / "styles.css").read_text(encoding="utf-8")
-    # The html root may reset the browser default with 100%; every authored
-    # text size must still be explicitly in rem/em and at least 1.5.
+    # Root reset 100% is fine; every authored size stays in rem/em and matches
+    # kurso.kuyacarlo.dev's compact scale (body .9375rem, minimum .6875rem).
     css = re.sub(r"html\s*\{[^}]*\}", "", css)
     values = re.findall(r"font-size:\s*([0-9.]+)(rem|em|px|%)", css)
     assert values, "expected explicit font-size declarations"
     for number, unit in values:
         assert unit in {"rem", "em"}, f"unexpected font-size unit: {number}{unit}"
-        assert float(number) >= 1.5, f"font-size below 1.5rem: {number}{unit}"
+        assert float(number) >= 0.6875, f"font-size below kurso floor: {number}{unit}"
+    assert "font-size: 0.9375rem" in css
+    assert "clamp(2.125rem, 4.2vw, 3.25rem)" in css
 
 
 def test_pages_have_no_dead_links_or_eyebrow_patterns():
