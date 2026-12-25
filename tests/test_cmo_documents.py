@@ -50,9 +50,12 @@ class FakeConn:
                 "updated_at": None,
             }
 
-    async def fetchrow(self, sql, ref):
-        self.calls.append((sql, (ref,)))
-        doc = self.docs.get(ref)
+    async def fetchrow(self, sql, value):
+        self.calls.append((sql, (value,)))
+        if "WHERE url = $1" in sql:
+            doc = next((d for d in self.docs.values() if d.get("url") == value), None)
+        else:
+            doc = self.docs.get(value)
         return dict(doc) if doc is not None else None
 
     async def fetch(self, sql, *args):
@@ -141,6 +144,50 @@ async def test_upsert_document_fills_empty_text_without_force(fake_db):
     assert await _seed(conn, text="") == "inserted"
     assert await _seed(conn, text="filled text") == "updated"
     assert conn.docs["CMO No. 16, series of 2025"]["text"] == "filled text"
+
+
+async def test_upsert_document_matches_existing_corpus_row_by_url(fake_db):
+    conn = fake_db
+    corpus_ref = "CMO No. 16, Series of 2025"
+    assert (
+        await _seed(
+            conn,
+            cmo_reference=corpus_ref,
+            text="corpus text",
+            source="ched_cmo_corpus",
+        )
+        == "inserted"
+    )
+
+    outcome = await cmo_documents.upsert_document(
+        conn,
+        cmo_reference="CMO No. 16, series of 2025",
+        academic_year="2025",
+        title="Different title",
+        category="curriculum_program",
+        url="https://example.gov/CMO-16-Series-2025.pdf",
+        text="reingested text",
+        source="ched_cmo_listing",
+    )
+    assert outcome == "skipped"
+    assert list(conn.docs) == [corpus_ref]
+    assert conn.docs[corpus_ref]["text"] == "corpus text"
+
+    forced = await cmo_documents.upsert_document(
+        conn,
+        cmo_reference="CMO No. 16, series of 2025",
+        academic_year="2025",
+        title="Updated title",
+        category="curriculum_program",
+        url="https://example.gov/CMO-16-Series-2025.pdf",
+        text="reingested text",
+        source="ched_cmo_listing",
+        force=True,
+    )
+    assert forced == "updated"
+    assert list(conn.docs) == [corpus_ref]
+    assert conn.docs[corpus_ref]["text"] == "reingested text"
+    assert conn.docs[corpus_ref]["source"] == "ched_cmo_listing"
 
 
 async def test_search_cmo_returns_snippet_and_applies_filters(fake_db):

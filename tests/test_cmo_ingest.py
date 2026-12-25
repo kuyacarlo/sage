@@ -54,9 +54,12 @@ class FakeConn:
                 "updated_at": None,
             }
 
-    async def fetchrow(self, sql, ref):
-        self.calls.append((sql, (ref,)))
-        doc = self.docs.get(ref)
+    async def fetchrow(self, sql, value):
+        self.calls.append((sql, (value,)))
+        if "WHERE url = $1" in sql:
+            doc = next((d for d in self.docs.values() if d.get("url") == value), None)
+        else:
+            doc = self.docs.get(value)
         return dict(doc) if doc is not None else None
 
 
@@ -253,6 +256,82 @@ async def test_listing_ingest_skips_existing_before_download(fake_db):
     assert second["skipped"] == 2
     assert second["inserted"] == 0
     assert second["updated"] == 0
+
+
+async def test_ingest_matches_existing_corpus_row_by_url_without_duplicate(fake_db):
+    conn = fake_db
+    corpus_ref = "CMO No. 16, Series of 2025"
+    await cmo_documents.upsert_document(
+        conn,
+        cmo_reference=corpus_ref,
+        academic_year="2025",
+        title="Corpus title",
+        category="curriculum_program",
+        url=PDF_URL,
+        text="corpus body text",
+        source="ched_cmo_corpus",
+    )
+    pdf = make_pdf(["Fresh PDF text"])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=pdf)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        skipped = await cmo_sources.ingest_source(PDF_URL, client=client)
+
+    assert skipped["status"] == "skipped"
+    assert skipped["document"]["cmo_reference"] == corpus_ref
+    assert skipped["document"]["title"] == "Corpus title"
+    assert list(conn.docs) == [corpus_ref]
+    assert conn.docs[corpus_ref]["text"] == "corpus body text"
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        forced = await cmo_sources.ingest_source(PDF_URL, force=True, client=client)
+
+    assert forced["status"] == "ingested"
+    assert forced["updated"] == 1
+    assert forced["document"]["cmo_reference"] == corpus_ref
+    assert list(conn.docs) == [corpus_ref]
+    assert "Fresh PDF text" in conn.docs[corpus_ref]["text"]
+    assert conn.docs[corpus_ref]["source"] == "ched_cmo_pdf"
+
+
+async def test_listing_ingest_matches_existing_corpus_ref_by_url(fake_db):
+    conn = fake_db
+    corpus_ref = "CMO No. 01, Series of 2025"
+    url = "https://legacy.ched.gov.ph/wp-content/uploads/2025/CMO-No.01-s2025.pdf"
+    await cmo_documents.upsert_document(
+        conn,
+        cmo_reference=corpus_ref,
+        academic_year="2025",
+        title="Existing Corpus Title",
+        category="scholarship_student_services",
+        url=url,
+        text="existing corpus text",
+        source="ched_cmo_corpus",
+    )
+    pdf = make_pdf(["Research journal policy text"])
+    fetched = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        fetched.append(str(request.url))
+        if str(request.url) == LISTING_URL:
+            return httpx.Response(200, text=TWO_ENTRY_LISTING)
+        return httpx.Response(200, content=pdf)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        summary = await cmo_sources.ingest_source(LISTING_URL, client=client)
+
+    assert summary["status"] == "ingested"
+    assert summary["discovered"] == 2
+    assert summary["skipped"] == 1
+    assert summary["inserted"] == 1
+    assert fetched == [
+        LISTING_URL,
+        "https://legacy.ched.gov.ph/wp-content/uploads/2025/CMO-No.02-s2025.pdf",
+    ]
+    assert set(conn.docs) == {corpus_ref, "CMO No. 2, series of 2025"}
+    assert conn.docs[corpus_ref]["text"] == "existing corpus text"
 
 
 async def test_listing_records_per_document_failures(fake_db):

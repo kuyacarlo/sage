@@ -54,6 +54,28 @@ async def fetch_document(conn, cmo_reference: str) -> dict[str, Any] | None:
     return dict(row)
 
 
+async def fetch_document_by_url(conn, url: str) -> dict[str, Any] | None:
+    if not url:
+        return None
+    row = await conn.fetchrow(
+        f"SELECT {_SELECT_COLUMNS} FROM cmo_documents WHERE url = $1 "
+        "ORDER BY cmo_reference LIMIT 1",
+        url,
+    )
+    if row is None:
+        return None
+    return dict(row)
+
+
+async def find_document(
+    conn, *, cmo_reference: str, url: str | None = None
+) -> dict[str, Any] | None:
+    doc = await fetch_document(conn, cmo_reference)
+    if doc is None and url:
+        doc = await fetch_document_by_url(conn, url)
+    return doc
+
+
 async def upsert_document(
     conn,
     *,
@@ -72,9 +94,11 @@ async def upsert_document(
     true. An existing row with empty text is filled in even without force.
     """
     text = text or ""
-    existing = await fetch_document(conn, cmo_reference)
+    existing = await find_document(conn, cmo_reference=cmo_reference, url=url)
     if existing is not None and existing.get("text") and not force:
         return "skipped"
+    if existing is not None and existing.get("cmo_reference"):
+        cmo_reference = existing["cmo_reference"]
     await conn.execute(
         UPSERT_SQL,
         cmo_reference,
@@ -117,10 +141,10 @@ async def search_cmo(
     ymax = _year_param(year_max)
     if ymin is not None:
         params.append(ymin)
-        clauses.append(f"academic_year >= ${len(params)}")
+        clauses.append(f"academic_year ~ '^\\d{{4}}$' AND academic_year >= ${len(params)}")
     if ymax is not None:
         params.append(ymax)
-        clauses.append(f"academic_year <= ${len(params)}")
+        clauses.append(f"academic_year ~ '^\\d{{4}}$' AND academic_year <= ${len(params)}")
     if category:
         params.append(category)
         clauses.append(f"category = ${len(params)}")

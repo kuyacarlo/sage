@@ -4,7 +4,7 @@ import io
 import json
 import posixpath
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Any
 from urllib.parse import unquote, urljoin, urlparse
@@ -14,7 +14,7 @@ import httpx
 from sage.database import get_db_pool
 from sage.services.cmo_documents import (
     ensure_cmo_documents_table,
-    fetch_document,
+    find_document,
     upsert_document,
 )
 from sage.services.etl.local_parser import process_pdf_locally
@@ -346,16 +346,26 @@ async def ingest_prepared(
     try:
         for entry in prepared.entries:
             async with pool.acquire() as conn:
-                existing = await fetch_document(conn, entry.cmo_reference)
+                existing = await find_document(
+                    conn, cmo_reference=entry.cmo_reference, url=entry.url
+                )
+            target_reference = (
+                existing.get("cmo_reference") if existing else None
+            ) or entry.cmo_reference
+            summary_entry = replace(entry, cmo_reference=target_reference)
             if existing and existing.get("text") and not force:
                 skipped += 1
                 if is_pdf:
-                    document = _pdf_document(
-                        entry,
-                        text_chars=existing.get("text_chars") or len(existing.get("text") or ""),
-                        source=existing.get("source"),
-                        status="skipped",
-                    )
+                    document = {
+                        "cmo_reference": target_reference,
+                        "academic_year": existing.get("academic_year") or entry.academic_year,
+                        "title": existing.get("title") or entry.title,
+                        "category": existing.get("category") or entry.category,
+                        "url": existing.get("url") or entry.url,
+                        "text_chars": existing.get("text_chars") or len(existing.get("text") or ""),
+                        "source": existing.get("source"),
+                        "status": "skipped",
+                    }
                 continue
 
             pdf_bytes = prepared.pdf_bytes if is_pdf else None
@@ -370,7 +380,7 @@ async def ingest_prepared(
                     failures.append(_failure(entry, exc))
                     if is_pdf:
                         document = _pdf_document(
-                            entry, text_chars=0, source=source, status="failed"
+                            summary_entry, text_chars=0, source=source, status="failed"
                         )
                     continue
 
@@ -382,14 +392,16 @@ async def ingest_prepared(
                 failed += 1
                 failures.append(_failure(entry, exc))
                 if is_pdf:
-                    document = _pdf_document(entry, text_chars=0, source=source, status="failed")
+                    document = _pdf_document(
+                        summary_entry, text_chars=0, source=source, status="failed"
+                    )
                 continue
 
             try:
                 async with pool.acquire() as conn:
                     outcome = await upsert_document(
                         conn,
-                        cmo_reference=entry.cmo_reference,
+                        cmo_reference=target_reference,
                         academic_year=entry.academic_year,
                         title=entry.title,
                         category=entry.category,
@@ -402,7 +414,9 @@ async def ingest_prepared(
                 failed += 1
                 failures.append(_failure(entry, exc))
                 if is_pdf:
-                    document = _pdf_document(entry, text_chars=0, source=source, status="failed")
+                    document = _pdf_document(
+                        summary_entry, text_chars=0, source=source, status="failed"
+                    )
                 continue
 
             if outcome == "inserted":
@@ -412,7 +426,9 @@ async def ingest_prepared(
             else:
                 skipped += 1
             if is_pdf:
-                document = _pdf_document(entry, text_chars=len(text), source=source, status=outcome)
+                document = _pdf_document(
+                    summary_entry, text_chars=len(text), source=source, status=outcome
+                )
     finally:
         if created_client and client is not None:
             await client.aclose()
