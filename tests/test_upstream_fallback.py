@@ -31,14 +31,24 @@ async def test_programs_fall_back_to_cache(monkeypatch):
             {
                 "id": "doc-74",
                 "cmo_reference": "CMO No. 74, Series of 2017",
-                "title": "BSEd",
+                "year": 2017,
+                "title": "Policies, Standards and Guidelines for the Bachelor of Elementary Education (BEEd) Program",
                 "document_url": "https://kurso.test/api/v1/documents/doc-74",
-            }
+            },
+            {
+                "id": "doc-21",
+                "cmo_reference": "CMO No. 21, Series of 2025",
+                "year": 2025,
+                "title": "Amendment to CHED Memorandum Order No. 15, Series of 2019 on Policies, Standards, and Guidelines for Graduate Programs",
+                "document_url": "https://kurso.test/api/v1/documents/doc-21",
+            },
         ]
 
     monkeypatch.setattr(study.store, "list_cached_programs", cached)
     out = await study.list_programs("Elementary", limit=5, client=cast(CmoClient, FailingClient()))
+    assert len(out) == 1
     assert out[0]["cmo_reference"] == "CMO No. 74, Series of 2017"
+    assert out[0]["title"] == "Bachelor of Elementary Education (BEEd)"
 
 
 async def test_search_falls_back_to_cache(monkeypatch):

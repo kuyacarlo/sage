@@ -22,6 +22,7 @@ from sage.models.study import (
     SyllabusCreate,
     Topic,
 )
+from sage.programs import select_programs
 from sage.upstream.cmo import CmoClient, UpstreamError
 
 EXTRACTOR_VERSION = "courses-v2"
@@ -136,18 +137,22 @@ async def list_programs(
                     q, category="curriculum_program", limit=max(1, min(limit, 10))
                 )
             else:
-                docs = await cmo.list_documents(category="curriculum_program", limit=100)
-                items = docs[: max(1, min(limit, 100))]
+                items = await cmo.list_documents(category="curriculum_program", limit=100)
         out: list[dict[str, Any]] = []
         for item in items:
             data = item.model_dump(mode="json")
             data["document_url"] = _document_url(item.id)
             out.append(data)
         await _cache_items(out)
-        return out
+        selected = select_programs(out, limit=limit)
+        if not selected and q and limit:
+            cached = await store.list_cached_programs(q, max(limit * 10, 200))
+            return select_programs(cached, limit=limit)
+        return selected
     except UpstreamError:
         logger.warning("kurso unavailable for programs; using cached documents")
-        return await store.list_cached_programs(q, limit)
+        cached = await store.list_cached_programs(q, max(limit * 10, 200))
+        return select_programs(cached, limit=limit)
 
 
 async def get_courses(
