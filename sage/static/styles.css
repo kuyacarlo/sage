@@ -901,6 +901,13 @@ svg {
   line-height: 1.6;
 }
 
+.panel .prompt-block {
+  max-width: none;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
 .section-head {
   display: flex;
   align-items: flex-start;
